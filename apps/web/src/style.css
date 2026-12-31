@@ -100,9 +100,9 @@
     position: relative;
     display: flex;
     align-items: center;
-    height: 30vw;
+    aspect-ratio: 16 / 9;
     margin: 0 var(--pad);
-    min-height: 285px;
+    min-height: 0;
     background: #ffe4ae;
     color: #20231e;
     padding: 0 5vw;
@@ -301,29 +301,14 @@
       width: 21px;
     }
 
-    .hero {
-      padding: 0 6vw;
-      background-position: 54% center;
-    }
   }
   @media (max-width: 700px) {
-    .hero {
-      height: min(115vw, 540px);
-      min-height: 420px;
-      align-items: flex-start;
-      padding-top: 42px;
-      background:
-        linear-gradient(#ffe5b1 0%, #ffe5b1 47%, transparent 56%), #ffe5b1;
-    }
     h1 {
       font-size: 7.7vw;
       margin: 16px 0 9px;
     }
     small {
       font-size: 10px;
-    }
-    .hero p {
-      font-size: 13px;
     }
     .pill {
       font-size: 12px;
@@ -356,12 +341,7 @@
     background: #1f241d;
     color: white;
   }
-  @media (max-width: 700px) {
-    .hero {
-      padding-left: 6vw;
-      padding-top: 32px;
-    }
-  }
+
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   #items article {
@@ -395,7 +375,16 @@ body {
   --pad: max(5.2vw, (100vw - 1450px)/2);
 }
 .hero {
-  height: min(30vw, 485px);
+  transition: background-color .45s;
+}
+.hero img {
+  animation: revealScene .45s ease-out;
+}
+@keyframes revealScene {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero, .hero img { transition: none; animation: none; }
 }
 .copy {
   position: relative;
@@ -678,16 +667,6 @@ footer p {
   }
 }
 @media (max-width: 700px) {
-  .hero {
-    height: min(110vw, 495px);
-    min-height: 390px;
-  }
-  .featurePic {
-    bottom: 0;
-    right: 0;
-    width: 100%;
-    height: 54%;
-  }
   .switch {
     bottom: 12px;
     right: 12px;
@@ -753,24 +732,6 @@ footer p {
 }
 
 @media (max-width: 700px) {
-  .hero {
-    height: clamp(334px, 90vw, 440px);
-    min-height: 0;
-    padding-top: 22px;
-    background-position:
-      center,
-      95% bottom;
-  }
-  .hero h1 {
-    margin: 11px 0 6px;
-  }
-  .hero .pill {
-    margin-top: 15px;
-    padding-block: 10px;
-  }
-  .hero.feature {
-    background-position: center;
-  }
   #items {
     padding-top: 20px;
   }
@@ -909,9 +870,53 @@ dialog.lightbox {
 }
 .heroScene {
   position: absolute;
-  inset: 0;
-  height: 100%;
+  inset: 16% 0;
+  width: 100%;
+  height: 68%;
   object-fit: cover;
+  object-position: right center;
+  mask-image: linear-gradient(transparent, black 12% 88%, transparent);
+}
+@media (max-width: 800px) {
+  .hero {
+    padding: 0 4vw 11vw;
+    border-radius: 16px;
+  }
+  .heroScene {
+    top: 10%;
+  }
+  .featurePic {
+    right: 1%;
+    height: 80%;
+    top: 1%;
+  }
+  .hero small {
+    font-size: clamp(8px, 1.55vw, 11px);
+    letter-spacing: .1em;
+    gap: 6px;
+  }
+  .hero em { width: 4vw; }
+  .hero h1 {
+    margin: 2.2vw 0 0;
+    font-size: 4.8vw;
+    letter-spacing: 0;
+  }
+  .hero p { display: none; }
+  .hero .pill {
+    margin-top: 3vw;
+    padding: 9px min(3vw, 12px);
+    gap: 8px;
+    font-size: clamp(10px, 2.7vw, 14px);
+  }
+  .switch {
+    right: 50%;
+    transform: translateX(50%);
+    bottom: 2vw;
+    gap: 3px;
+    padding: 1px;
+    white-space: nowrap;
+  }
+  .switch button { padding: 8px; }
 }
 .hero .pill {
   display: inline-flex;
@@ -973,12 +978,6 @@ header nav a:hover {
   }
 }
 @media (max-width: 700px) {
-  .heroScene {
-    top: auto;
-    height: 52%;
-    object-position: 95% bottom;
-    mask-image: linear-gradient(transparent, #000 16%);
-  }
   .ctaSpace {
     height: 56px;
   }

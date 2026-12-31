@@ -3,6 +3,8 @@ import Gallery from "./Gallery";
 import { useState, useEffect, useRef } from "react";
 import { motion, MotionConfig } from "motion/react";
 import {
+  Play,
+  Pause,
   Search,
   Heart,
   ShoppingBag,
@@ -148,6 +150,38 @@ export default function Shop() {
         : [];
     }),
   ];
+  const [paused, setPaused] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [hovering, setHovering] = useState(false);
+  const count = slides.length;
+  const onHome = routed && !pid && !group;
+  useEffect(() => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setPaused(reduce.matches);
+    update();
+    reduce.addEventListener("change", update);
+    return () => reduce.removeEventListener("change", update);
+  }, []);
+  useEffect(() => {
+    if (!onHome) {
+      setReading(false);
+      setHovering(false);
+      return;
+    }
+    if (count < 2 || panel || paused || reading || hovering) return;
+    let timer;
+    const schedule = () => {
+      clearTimeout(timer);
+      if (!document.hidden)
+        timer = setTimeout(() => setSlide((i) => (i + 1) % count), 5000);
+    };
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", schedule);
+    };
+  }, [onHome, count, panel, paused, reading, hovering, slide]);
   const banner = slides[slide] || slides[0];
   const featured = list.find((p) => p.category === "バッグ") || list[0];
   const info = {
@@ -456,6 +490,9 @@ export default function Shop() {
             {!group && (
               <section
                 aria-label="特集"
+                aria-roledescription="カルーセル"
+                onPointerEnter={(e) => e.pointerType === "mouse" && setHovering(true)}
+                onPointerLeave={() => setHovering(false)}
                 className={
                   "hero rounded-3xl overflow-hidden" +
                   (banner[4] ? " feature" : "")
@@ -480,6 +517,8 @@ export default function Shop() {
                 <motion.div
                   key={slide}
                   className="copy"
+                  onFocus={() => setReading(true)}
+                  onBlur={() => setReading(false)}
                   initial={{ opacity: 0.55, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.3 }}
@@ -507,6 +546,15 @@ export default function Shop() {
                 {slides.length > 1 && (
                   <div className="switch">
                     <button
+                      aria-label={paused ? "自動再生を開始" : "自動再生を停止"}
+                      onClick={() => {
+                        if (paused) setHovering(false);
+                        setPaused(!paused);
+                      }}
+                    >
+                      {paused ? <Play size={16} /> : <Pause size={16} />}
+                    </button>
+                    <button
                       aria-label="前の特集"
                       onClick={() =>
                         setSlide((slide + slides.length - 1) % slides.length)
@@ -514,7 +562,7 @@ export default function Shop() {
                     >
                       <ChevronLeft size={18} />
                     </button>
-                    <span aria-live="polite">
+                    <span aria-live={paused ? "polite" : "off"}>
                       0{slide + 1}　/　0{slides.length}
                     </span>
                     <button
