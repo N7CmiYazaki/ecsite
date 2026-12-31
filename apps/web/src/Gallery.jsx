@@ -1,18 +1,59 @@
-import { useRef, useEffect, useState } from "react";
+import { useRef, useEffect, useLayoutEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, ZoomIn } from "lucide-react";
 
 export default function Gallery({ item, index, setIndex, onZoom, children }) {
   const count = item.imageCount || 1;
   const current = index < count ? index : 0;
   const src = (i) => (i ? item.photo + "/" + i : item.photo);
-  const move = (by) => setIndex((current + by + count) % count);
+  const strip = useRef(null);
+  const direction = useRef(0);
+  const previous = useRef(current);
+  function move(by) {
+    if (!by) return;
+    direction.current = Math.sign(by);
+    setIndex((current + by + count) % count);
+  }
   const start = useRef(null),
     swiped = useRef(false);
   const [magnified, magnify] = useState(false);
   const lightbox = !onZoom;
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const from = previous.current;
+    previous.current = current;
+    const sign = direction.current;
+    direction.current = 0;
     magnify(false);
-  }, [index]);
+    // An index change from the other gallery should only sync the selection.
+    if (
+      !sign ||
+      from === current ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const frames = strip.current.children;
+    const incoming = frames[current],
+      outgoing = frames[from];
+    if (!outgoing || !incoming.complete || !incoming.naturalWidth) return;
+    const timing = { duration: 340, easing: "cubic-bezier(.22,.72,.24,1)" };
+    const enter = incoming.animate(
+      [
+        { transform: `translateX(${sign * 100}%)` },
+        { transform: "translateX(0)" },
+      ],
+      timing,
+    );
+    const exit = outgoing.animate(
+      [
+        { opacity: 1, transform: "translateX(0)" },
+        { opacity: 1, transform: `translateX(${-sign * 100}%)` },
+      ],
+      timing,
+    );
+    return () => {
+      enter.cancel();
+      exit.cancel();
+    };
+  }, [current, item.photo]);
   useEffect(() => {
     if (count === 1) return;
     function keys(e) {
@@ -63,12 +104,17 @@ export default function Gallery({ item, index, setIndex, onZoom, children }) {
             else magnify(!magnified);
           }}
         >
-          <img
-            key={src(current)}
-            src={src(current)}
-            alt={item.name + "（" + (current + 1) + "枚目）"}
-            draggable={false}
-          />
+          <span className="gallery-frames" ref={strip}>
+            {Array.from({ length: count }, (_, i) => (
+              <img
+                key={src(i)}
+                src={src(i)}
+                aria-hidden={i !== current}
+                alt={item.name + "（" + (i + 1) + "枚目）"}
+                draggable={false}
+              />
+            ))}
+          </span>
           {!magnified && <ZoomIn />}
         </button>
         {children}
@@ -101,7 +147,7 @@ export default function Gallery({ item, index, setIndex, onZoom, children }) {
               key={i}
               aria-label={i + 1 + "枚目を表示"}
               aria-pressed={current === i}
-              onClick={() => setIndex(i)}
+              onClick={() => move(i - current)}
             >
               <img src={src(i)} alt="" />
             </button>
