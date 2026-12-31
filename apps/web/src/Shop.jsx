@@ -1,3 +1,4 @@
+import { conditions, policies } from "./policies.js";
 import { categoryPath, productPath, metadata, syncHead } from "./metadata.js";
 import Gallery from "./Gallery";
 import { useState, useEffect, useRef } from "react";
@@ -239,12 +240,6 @@ export default function Shop() {
   const info = {
     "配送・返品":
       "テスト注文のため、商品の発送や送料の請求はありません。実際の返品手続きも発生しません。",
-    利用規約:
-      "このストアは操作をお試しいただくためのデモです。注文を確定しても売買契約や支払いは発生しません。",
-    プライバシー:
-      "カートとお気に入りはこのブラウザに保存します。テスト注文では、商品名・数量・金額・注文日時と注文番号をサーバーに記録します。氏名・住所・カード情報の入力は不要です。",
-    特定商取引法に基づく表記:
-      "現在はデモ公開中で、商品の販売や代金の受け取りは行っていません。販売事業者や取引条件は未設定です。",
   };
   useEffect(() => {
     if (location.protocol === "file:" || import.meta.env.PUBLIC_OFFLINE) return;
@@ -515,6 +510,10 @@ export default function Shop() {
                     配送・返品
                     <ChevronRight size={16} />
                   </button>
+                  <a className="line" href="/tokushoho/">
+                    {policies.tokushoho.title}
+                    <ChevronRight size={16} />
+                  </a>
                   <p className="hint">
                     デモストアのため、請求・発送はありません。
                   </p>
@@ -703,15 +702,9 @@ export default function Shop() {
         </div>
         <div>
           <h3>ストア情報</h3>
-          {[
-            "tone. について",
-            "利用規約",
-            "プライバシー",
-            "特定商取引法に基づく表記",
-          ].map((x) => (
-            <button key={x} onClick={() => open(x)}>
-              {x}
-            </button>
+          <button onClick={() => open("tone. について")}>tone. について</button>
+          {Object.entries(policies).map(([key, page]) => (
+            <a key={key} href={"/" + key + "/"}>{page.title}</a>
           ))}
         </div>
       </footer>
@@ -857,7 +850,7 @@ export default function Shop() {
                               <Minus size={16} />
                             </button>
                           )}
-                          {cart[p.id]}
+                          {cart[p.id]}{panel === "注文内容の確認" && "点"}
                           {panel === "カート" && (
                             <button
                               aria-label="増やす"
@@ -876,13 +869,28 @@ export default function Shop() {
                     送料<span>発送なし（デモ）</span>
                   </div>
                   <div className="line">
-                    合計（税込）<strong>{yen(total)}</strong>
+                    参考合計（税込）<strong>{yen(total)}</strong>
                   </div>
                   <p>
                     {live
                       ? "テスト注文です。請求・発送はありません。"
                       : "プレビュー中です。注文には管理サーバーの接続が必要です。"}
                   </p>
+                  {panel === "注文内容の確認" && (
+                    <div className="orderConditions">
+                      <strong>お支払い額　0円</strong>
+                      <div>{conditions.fees} {conditions.delivery}</div>
+                      <div>{conditions.cancellation}</div>
+                      <div>{conditions.returns}</div>
+                    </div>
+                  )}
+                  <nav className="orderPolicies" aria-label="ご注文前の確認">
+                    {Object.entries(policies).map(([key, page]) => (
+                      <a key={key} href={"/" + key + "/"} target="_blank" rel="noopener">
+                        {page.title} ↗
+                      </a>
+                    ))}
+                  </nav>
                   {error && <p role="alert">{error}</p>}
                   {panel === "カート" ? (
                     <button

@@ -1,0 +1,56 @@
+---
+import { policies } from "../policies.js";
+export function getStaticPaths() {
+  return Object.keys(policies).map(policy => ({params:{policy}}));
+}
+const {policy} = Astro.params;
+const {title,intro,sections} = policies[policy];
+---
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.ico" />
+    <title>{title} | tone.</title>
+    <meta name="description" content={intro} />
+  </head>
+  <body>
+    <header><a class="logo" href="/">tone<span>.</span></a><a href="/">ストアに戻る ↗</a></header>
+    <main>
+      <h1>{title}</h1>
+      <p>{intro}</p>
+      {sections.map(([heading, rows]) => (
+        <section>
+          <h2>{heading}</h2>
+          <dl>{rows.map(([label, value]) => <div><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        </section>
+      ))}
+      <nav aria-label="ストア情報">
+        {Object.entries(policies).map(([key, page]) => <a href={'/'+key+'/'} aria-current={key === policy ? 'page' : undefined}>{page.title}</a>)}
+      </nav>
+    </main>
+  </body>
+</html>
+<style>
+  body { margin:0; font:15px/1.9 Arial,"Hiragino Sans","Noto Sans JP",sans-serif; color:#20231e; }
+  header { padding:0 5.2vw; height:74px; border-bottom:1px solid #eee; display:flex; align-items:center; justify-content:space-between; }
+  a { color:inherit; font-size:14px; text-decoration:none; }
+  a:hover, [aria-current] { text-decoration:underline; text-underline-offset:5px; }
+  .logo { font:bold 40px Arial; letter-spacing:-3px; }
+  span { color:#ed732f; }
+  main { max-width:840px; margin:clamp(32px,5vw,72px) auto; padding:0 5.2vw; }
+  h1 { font-size:clamp(20px,6vw,36px); line-height:1.45; margin:0 0 22px; }
+  p { background:#fff3dc; border-radius:16px; padding:18px 22px; }
+  h2 { font-size:20px; margin:38px 0 12px; }
+  dl { margin:0; }
+  div { display:grid; grid-template-columns:28% 1fr; gap:20px; border-top:1px solid #e6e6e2; padding:17px 0; }
+  dt { font-weight:600; }
+  dd { margin:0; color:#484844; }
+  nav { display:flex; flex-wrap:wrap; gap:12px 24px; padding-top:22px; margin-top:32px; border-top:1px solid #ddd; }
+  @media(max-width:620px) {
+    div { grid-template-columns:1fr; gap:4px; }
+    header { height:64px; }
+    body { font-size:14px; }
+  }
+</style>

@@ -1054,3 +1054,29 @@ header nav a:hover {
     padding-top: 5px;
   }
 }
+
+footer a:not(.logo) {
+  display: block;
+  font-size: 13px;
+  padding: 6px 0;
+  color: #565650;
+}
+footer a:not(.logo):hover, .orderPolicies a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.orderConditions {
+  padding: 16px;
+  background: #f7f7f4;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.orderConditions div { margin-top: 6px; }
+.orderPolicies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 20px 0;
+  font-size: 13px;
+}
