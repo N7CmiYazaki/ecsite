@@ -1,3 +1,4 @@
+import Gallery from "./Gallery";
 import { useState, useEffect, useRef } from "react";
 import { motion, MotionConfig } from "motion/react";
 import {
@@ -8,7 +9,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ZoomIn,
   ArrowUpDown,
   Link2,
   Plus,
@@ -58,6 +58,8 @@ export default function Shop() {
   const [pending, wait] = useState(false),
     [error, warn] = useState(""),
     [order, finish] = useState("");
+  const [photoIndex, setPhotoIndex] = useState(0);
+  useEffect(() => setPhotoIndex(0), [pid]);
   const dialog = useRef(null);
   const item = list.find((p) => p.id === pid);
   const pathFor = (id) => "/?product=" + id;
@@ -244,13 +246,11 @@ export default function Shop() {
       select(null);
     }
     requestAnimationFrame(() =>
-      document
-        .getElementById("items")
-        ?.scrollIntoView({
-          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-            ? "instant"
-            : "smooth",
-        }),
+      document.getElementById("items")?.scrollIntoView({
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+      }),
     );
   }
   async function send() {
@@ -348,21 +348,14 @@ export default function Shop() {
                 商品一覧へ戻る
               </button>
               <div className="split">
-                <article>
-                  <button
-                    className="zoom"
-                    aria-label="商品画像を拡大"
-                    onClick={() => open("画像を拡大")}
-                  >
-                    <img
-                      className="rounded-3xl"
-                      src={item.photo}
-                      alt={item.name}
-                    />
-                    <ZoomIn />
-                  </button>
+                <Gallery
+                  item={item}
+                  index={photoIndex}
+                  setIndex={setPhotoIndex}
+                  onZoom={() => open("画像を拡大")}
+                >
                   {favorite(item)}
-                </article>
+                </Gallery>
                 <div className="summary">
                   <button onClick={() => go(item.category)}>
                     {item.category}
@@ -669,7 +662,11 @@ export default function Shop() {
               />
             )}
             {panel === "画像を拡大" && item && (
-              <img src={item.photo} alt={item.name} />
+              <Gallery
+                item={item}
+                index={photoIndex}
+                setIndex={setPhotoIndex}
+              />
             )}
             {["カート", "注文内容の確認"].includes(panel) &&
               (rows.length ? (

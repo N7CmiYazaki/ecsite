@@ -250,3 +250,25 @@ fieldset button {
     font-size: 21px;
   }
 }
+.photos > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  border-bottom: 1px solid #eee;
+}
+.photos span {
+  flex: 1;
+  font-size: 13px;
+}
+.photos img {
+  width: 54px;
+  height: 54px;
+  object-fit: cover;
+}
+.photos button {
+  margin: 0;
+  width: auto;
+  padding: 8px 11px;
+  min-width: 36px;
+}

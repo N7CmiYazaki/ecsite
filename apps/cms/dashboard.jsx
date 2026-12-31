@@ -82,7 +82,22 @@ function App() {
   }, [!!edit]);
   function open(p) {
     fail("");
-    setEdit({ ...p, active: !!p.active });
+    setEdit({
+      ...p,
+      active: !!p.active,
+      photos: p.id
+        ? Array.from({ length: p.imageCount || 1 }, (_, i) => i)
+        : [],
+    });
+  }
+  function photosChanged(photos) {
+    setEdit((old) => ({ ...old, photos, approval: "pending" }));
+  }
+  function shiftPhoto(i, d) {
+    const photos = edit.photos.slice();
+    const [moving] = photos.splice(i, 1);
+    photos.splice(i + d, 0, moving);
+    photosChanged(photos);
   }
   function patch(k, v) {
     setEdit((x) => ({ ...x, [k]: v }));
@@ -269,6 +284,8 @@ function App() {
             onSubmit={(e) => {
               e.preventDefault();
               run(async () => {
+                if (!edit.photos.length)
+                  throw Error("商品画像を追加してください");
                 await api("items", { ...edit, price: Number(edit.price) });
                 setEdit(null);
                 await reload();
@@ -289,31 +306,75 @@ function App() {
             </div>
             <fieldset disabled={busy}>
               <div className="photo">
-                {(edit.imageWebp || edit.id) && (
-                  <img
-                    src={
-                      edit.imageWebp
-                        ? "data:image/webp;base64," + edit.imageWebp
-                        : "/api/image/" + edit.id
-                    }
-                    alt="商品画像"
-                  />
-                )}
                 <label>
-                  商品画像
+                  商品画像（{edit.photos.length} / 6）
                   <input
                     type="file"
+                    multiple
                     accept="image/jpeg,image/webp,image/png"
+                    disabled={edit.photos.length >= 6}
                     onChange={(e) => {
-                      const file = e.target.files[0];
-                      if (file)
-                        run(async () => {
-                          patch("imageWebp", await encode(file));
-                          patch("approval", "pending");
-                        });
+                      const files = Array.from(e.target.files);
+                      e.target.value = "";
+                      if (!files.length) return;
+                      run(async () => {
+                        if (files.length + edit.photos.length > 6)
+                          throw Error("画像は6枚まで追加できます");
+                        const photos = edit.photos.slice();
+                        for (const file of files)
+                          photos.push(await encode(file));
+                        photosChanged(photos);
+                      });
                     }}
                   />
                 </label>
+              </div>
+              <small>
+                1枚目が一覧の表紙です。画像を変更した後は公開承認を確認してください。
+              </small>
+              <div className="photos">
+                {edit.photos.map((photo, i) => (
+                  <div key={i}>
+                    <img
+                      src={
+                        typeof photo === "number"
+                          ? "/api/image/" +
+                            edit.id +
+                            (photo ? "/" + photo : "") +
+                            "?v=" +
+                            encodeURIComponent(edit.updated_at)
+                          : "data:image/webp;base64," + photo
+                      }
+                      alt={i + 1 + "枚目"}
+                    />
+                    <span>{i === 0 ? "表紙" : i + 1 + "枚目"}</span>
+                    <button
+                      type="button"
+                      disabled={!i}
+                      aria-label={i + 1 + "枚目を前へ"}
+                      onClick={() => shiftPhoto(i, -1)}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      disabled={i === edit.photos.length - 1}
+                      aria-label={i + 1 + "枚目を後ろへ"}
+                      onClick={() => shiftPhoto(i, 1)}
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={i + 1 + "枚目を削除"}
+                      onClick={() =>
+                        photosChanged(edit.photos.filter((_, j) => j !== i))
+                      }
+                    >
+                      削除
+                    </button>
+                  </div>
+                ))}
               </div>
               {["商品名", "カテゴリー", "税込価格（円）"].map((s, i) => {
                 const k = ["name", "category", "price"][i];

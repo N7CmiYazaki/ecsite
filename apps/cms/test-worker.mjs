@@ -57,13 +57,33 @@ try {
       .status,
     403,
   );
+  const cover = item.imageWebp;
+  const second = readFileSync("../web/public/p4.webp").toString("base64");
+  item.photos = [cover, second];
+  assert.equal(
+    (await call("/api/items", { ...item, photos: Array(7).fill(cover) }))
+      .status,
+    400,
+  );
   const created = await call("/api/items", item);
   assert.equal(created.status, 200);
   const list = await (await call("/api/items")).json();
   assert.equal(list.length, 1);
   assert.equal(list[0].approval, "pending");
   assert.equal((await call("/api/image/1")).status, 200);
-  const edited = { ...list[0], active: true, approval: "approved", price: 180 };
+  assert.equal(list[0].imageCount, 2);
+  const photo = async (suffix) =>
+    Buffer.from(
+      await (await call("/api/image/1" + suffix)).arrayBuffer(),
+    ).toString("base64");
+  assert.equal(await photo("/1"), second);
+  const edited = {
+    ...list[0],
+    photos: [1, 0],
+    active: true,
+    approval: "approved",
+    price: 180,
+  };
   assert.equal((await call("/api/items", edited)).status, 200);
   assert.equal((await call("/api/items", edited)).status, 409);
   assert.equal(
@@ -76,6 +96,15 @@ try {
     ).price,
     180,
   );
+  assert.equal(await photo(""), second);
+  assert.equal(await photo("/1"), cover);
+  const current = (await (await call("/api/items")).json())[0];
+  assert.equal(
+    (await call("/api/items", { ...current, active: true, photos: [0] }))
+      .status,
+    200,
+  );
+  assert.equal((await call("/api/image/1/1")).status, 404);
   await db
     .prepare(
       "INSERT INTO ecsite_test_orders(id,items,total) VALUES('test','[]',180)",

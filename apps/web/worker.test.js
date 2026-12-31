@@ -27,6 +27,7 @@ test("only approved images and products can be read and ordered", async () => {
       "INSERT INTO ecsite_products(id,name,category,description,price,active,approval,image_webp) VALUES(?, 'test','test','test',1650,1,?,'YWJj')",
     ).run(i + 1, status);
   }
+  d.exec(`UPDATE ecsite_products SET gallery='["ZGVm"]'`);
   const get = (path, init) =>
     worker.fetch(new Request("https://example.org/api/" + path, init), env);
   const send = (id, price = 1650, qty = 2) => {
@@ -43,7 +44,11 @@ test("only approved images and products can be read and ordered", async () => {
   };
   assert.equal((await (await get("products")).json()).docs.length, 1);
   assert.equal((await get("images/1")).status, 200);
+  assert.equal((await (await get("products")).json()).docs[0].imageCount, 2);
+  assert.equal(await (await get("images/1/1")).text(), "def");
+  assert.equal((await get("images/1/2")).status, 404);
   for (let i of [2, 3]) {
+    assert.equal((await get("images/" + i + "/1")).status, 404);
     assert.equal((await get("images/" + i)).status, 404);
     assert.equal((await send(i)).status, 409);
   }

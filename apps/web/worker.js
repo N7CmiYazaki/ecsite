@@ -12,7 +12,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
-    if (env.DB && /^\/p[0-9]+\.webp$/.test(path)) return json({},404);
+    if (env.DB && /^\/p[0-9]+\.webp$/.test(path)) return json({}, 404);
     if (!path.startsWith("/api/")) return env.ASSETS.fetch(request);
     const db = env.DB;
     if (path === "/api/products" && request.method === "GET") {
@@ -27,7 +27,7 @@ export default {
         return json({}, 400);
       const { results } = await db
         .prepare(
-          "SELECT id,name,category,description,price,'/api/images/'||id AS photo FROM ecsite_products WHERE " +
+          "SELECT id,name,category,description,price,1+json_array_length(gallery) AS imageCount,'/api/images/'||id AS photo FROM ecsite_products WHERE " +
             publicRows +
             " ORDER BY id LIMIT 101 OFFSET ?",
         )
@@ -38,15 +38,21 @@ export default {
         nextPage: results.length > 100 ? page + 1 : null,
       });
     }
-    const img = path.match(/^\/api\/images\/(\d+)$/);
+    const img = path.match(/^\/api\/images\/(\d+)(?:\/([1-5]))?$/);
     if (db && img && request.method === "GET") {
       const row = await db
         .prepare(
-          "SELECT image_webp FROM ecsite_products WHERE id=? AND " + publicRows,
+          "SELECT " +
+            (img[2]
+              ? "json_extract(gallery,'$[" + (Number(img[2]) - 1) + "]')"
+              : "image_webp") +
+            " AS image_webp FROM ecsite_products WHERE id=?" +
+            " AND " +
+            publicRows,
         )
         .bind(+img[1])
         .first();
-      if (row)
+      if (row?.image_webp)
         return new Response(
           Uint8Array.from(atob(row.image_webp), (c) => c.charCodeAt(0)),
           {

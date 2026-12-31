@@ -24,6 +24,7 @@ export async function initCMS(env) {
               max: 10000000,
             },
             { name: "description", type: "textarea", required: true },
+            { name: "gallery", type: "textarea", defaultValue: "[]" },
             { name: "imageWebp", type: "textarea", required: true },
             {
               name: "approval",

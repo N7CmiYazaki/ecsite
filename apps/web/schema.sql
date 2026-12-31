@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS ecsite_products (
  active INTEGER NOT NULL DEFAULT 0,
  approval TEXT NOT NULL DEFAULT 'pending' CHECK (approval IN ('pending','approved','rejected')),
  image_webp TEXT NOT NULL,
+ gallery TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(gallery) AND json_array_length(gallery)<=5),
  reviewed_by TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS ecsite_test_orders (

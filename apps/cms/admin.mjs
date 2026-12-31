@@ -43,7 +43,7 @@ export async function handle(request, env, admin) {
     });
   if (method === "GET" && path === "/api/items") {
     const { results } = await env.DB.prepare(
-      "SELECT id,name,price,category,description,approval,active,updated_at FROM ecsite_products ORDER BY id DESC",
+      "SELECT id,name,price,category,description,approval,active,updated_at,1+json_array_length(gallery) AS imageCount FROM ecsite_products ORDER BY id DESC",
     ).all();
     return json(results);
   }
@@ -56,14 +56,18 @@ export async function handle(request, env, admin) {
       ).results,
     );
   }
-  const pic = path.match(/^\/api\/image\/(\d+)$/);
+  const pic = path.match(/^\/api\/image\/(\d+)(?:\/([1-5]))?$/);
   if (method === "GET" && pic) {
     const row = await env.DB.prepare(
-      "SELECT image_webp FROM ecsite_products WHERE id=?",
+      "SELECT " +
+        (pic[2]
+          ? "json_extract(gallery,'$[" + (Number(pic[2]) - 1) + "]')"
+          : "image_webp") +
+        " AS image_webp FROM ecsite_products WHERE id=?",
     )
       .bind(Number(pic[1]))
       .first();
-    if (!row) return fail("画像がありません", 404);
+    if (!row?.image_webp) return fail("画像がありません", 404);
     return new Response(
       Uint8Array.from(atob(row.image_webp), (x) => x.charCodeAt(0)),
       { headers: { ...headers, "Content-Type": "image/webp" } },
@@ -83,13 +87,13 @@ export async function handle(request, env, admin) {
     new TransformStream({
       transform(chunk, controller) {
         size += chunk.byteLength;
-        if (size > 1100000) throw Error("容量超過");
+        if (size > 1800000) throw Error("容量超過");
         controller.enqueue(chunk);
       },
     }),
   );
   const body = await new Response(bounded).json().catch(() => null);
-  if (size > 1100000) return fail("容量が大きすぎます", 413);
+  if (size > 1800000) return fail("容量が大きすぎます", 413);
   if (!body) return fail("入力を確認してください");
   if (path === "/api/orders") {
     if (
@@ -133,17 +137,27 @@ export async function handle(request, env, admin) {
       return fail("商品名・カテゴリー・説明を確認してください");
     data[k] = body[k].trim();
   }
+  let existing = [];
   if (id) {
     const old = await env.DB.prepare(
-      "SELECT updated_at FROM ecsite_products WHERE id=?",
+      "SELECT updated_at,image_webp,gallery FROM ecsite_products WHERE id=?",
     )
       .bind(id)
       .first();
     if (!old || old.updated_at !== body.updated_at)
       return fail("他の更新があります。一覧を再読み込みしてください", 409);
+    existing = [old.image_webp, ...JSON.parse(old.gallery)];
   }
-  if (body.imageWebp || !id) {
-    const img = body.imageWebp;
+  // Numbers refer to the current product's immutable pre-edit positions.
+  const requested =
+    body.photos ??
+    (body.imageWebp
+      ? [body.imageWebp, ...existing.slice(1)]
+      : existing.map((_, i) => i));
+  if (!Array.isArray(requested) || !requested.length || requested.length > 6)
+    return fail("商品画像は1〜6枚です");
+  const images = requested.map((v) => (Number.isInteger(v) ? existing[v] : v));
+  for (const img of images) {
     if (
       typeof img !== "string" ||
       img.length > 950000 ||
@@ -158,8 +172,14 @@ export async function handle(request, env, admin) {
     }
     if (!bytes.startsWith("RIFF") || bytes.slice(8, 15) !== "WEBPVP8")
       return fail("画像形式を確認してください");
-    data.imageWebp = img;
   }
+  if (images.reduce((n, x) => n + x.length, 0) > 1650000)
+    return fail(
+      "画像の合計容量が大きすぎます。画像を縮小するか枚数を減らしてください",
+      413,
+    );
+  data.imageWebp = images[0];
+  data.gallery = JSON.stringify(images.slice(1));
   const cms = await initCMS(env);
   const options = { collection: "products", data, depth: 0 };
   const result = id
