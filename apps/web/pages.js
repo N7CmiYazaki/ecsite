@@ -41,7 +41,17 @@ export async function page(request, env, publicRows) {
     { origin, pathname, searchParams: q } = url;
   if (pathname === "/robots.txt")
     return new Response(
-      "User-agent: *\nAllow: /\nDisallow: /api/test-order\nSitemap: " +
+      "User-agent: *\nAllow: /\nDisallow: /api/test-order\n" +
+        "Content-Signal: search=yes,ai-input=yes,ai-train=yes,use=reference\n\n" +
+        [
+          "GPTBot", "OAI-SearchBot", "ChatGPT-User", "Google-Extended",
+          "GoogleOther", "ClaudeBot", "Claude-User", "PerplexityBot",
+          "Perplexity-User", "meta-externalagent", "CCBot", "Applebot-Extended",
+          "Bytespider",
+        ]
+          .map((ua) => "User-agent: " + ua + "\nAllow: /\n")
+          .join("\n") +
+        "\nSitemap: " +
         origin +
         "/sitemap.xml\n",
     );
