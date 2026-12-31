@@ -13,7 +13,7 @@ import {
   Menu,
   Check,
 } from "lucide-react";
-import catalog from "../cms/catalog.json";
+import catalog from "../catalog.json";
 const cms = import.meta.env.PUBLIC_CMS_URL ?? (import.meta.env.DEV ? "http://127.0.0.1:3000" : "");
 const yen = (n) => "¥" + n.toLocaleString("ja-JP");
 const demo = catalog.map((p, i) => ({ ...p, id: i + 1 }));

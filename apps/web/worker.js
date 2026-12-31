@@ -1,4 +1,4 @@
-import catalog from "./cms/catalog.json" with { type: "json" };
+import catalog from "./catalog.json" with { type: "json" };
 const publicRows = "active=1 AND approval='approved'";
 const json = (data, status = 200) =>
   Response.json(data, {

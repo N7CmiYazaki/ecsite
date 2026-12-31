@@ -1,0 +1,11 @@
+{
+  "name": "ecsite-cms",
+  "main":"out/worker.mjs",
+  "no_bundle":true,
+  "compatibility_date":"2025-11-01",
+  "compatibility_flags":["nodejs_compat"],
+  "workers_dev":true,
+  "preview_urls":false,
+  "vars":{"ACCESS_ISS":"https://miyazakitoma.cloudflareaccess.com","ACCESS_AUD":"ec649658d06ca45c2d9d41ec781bd70462f1bb07a185f9e7ad23fea565c900e8"},
+  "d1_databases":[{"binding":"DB","database_name":"ecsite","database_id":"a1873b4e-9996-41e1-99ce-c01e941fe879"}]
+}

@@ -3,7 +3,7 @@ import { buildConfig, headersWithCors } from "payload";
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import { ja } from "@payloadcms/translations/languages/ja";
 import sharp from "sharp";
-import catalog from "./catalog.json";
+import catalog from "../web/catalog.json";
 
 export default buildConfig({
   secret: process.env.PAYLOAD_SECRET!,

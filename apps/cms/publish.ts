@@ -43,7 +43,7 @@ export const publish: CollectionAfterChangeHook = async ({ doc, req }) => {
   const file = image?.filename
     ? path.resolve("media", path.basename(image.filename))
     : /^\/p[0-7]\.webp$/.test(doc.photo || "")
-      ? path.resolve("../public", path.basename(doc.photo))
+      ? path.resolve("../web/public", path.basename(doc.photo))
       : null;
   if (!file && doc.approval === "approved")
     throw Error("承認には商品画像が必要です");

@@ -358,3 +358,20 @@ input {
 .pill {background:#1f241d;color:white}
 @media(max-width:700px){.hero{padding-left:6vw;padding-top:32px}}
 }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  #items article {
+    transition: transform 180ms ease-out;
+  }
+  #items article:hover {
+    transform: translateY(-4px);
+  }
+  #items article img {
+    transition: box-shadow 180ms ease-out, filter 180ms ease-out;
+  }
+  #items article:hover img {
+    box-shadow: 0 9px 18px -10px rgb(28 25 23 / 28%);
+  }
+  #items .card {
+    overflow: visible;
+  }
+}

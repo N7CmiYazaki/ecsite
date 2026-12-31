@@ -1,36 +1,41 @@
-# tone. / ecsite
+# tone. ストア
 
-[ストア](https://ecsite.miyazakitoma.workers.dev/) は Astro・React・Motion・Tailwind CSS 4 と Cloudflare Workers で構成しています。ライトモード、日本円表示のデモです。商品と価格は架空で、実際の決済、配送、在庫確保は行いません。
+[公開ストア](https://ecsite.miyazakitoma.workers.dev/) ・ [ストア管理](https://ecsite-cms.miyazakitoma.workers.dev/admin)
 
-## ローカル起動
+このリポジトリでは、ストアと管理画面をそれぞれ独立した npm パッケージとして運用します。各アプリは個別のロックファイル、Worker、デプロイ設定を持ち、Cloudflare D1 の ecsite を共有します。
 
-Node.js 24 と npm 11 を使います。
+| ディレクトリ | Worker | 役割 |
+|---|---|---|
+| apps/web | ecsite | Astro、React、Motion、Tailwind CSS 4。公開商品、商品画像、カート、テスト注文 |
+| apps/cms | ecsite-cms | Cloudflare Access、React 管理画面、Payload 3 Local API、D1 アダプター |
 
-```sh
-npm ci
-npm ci --prefix cms
-npm run cms
-```
+## 管理者の操作
 
-http://127.0.0.1:3000/admin にアクセスして最初の管理者を作成します。別ターミナルで npm run dev を実行し http://localhost:4321 を開きます。初回は cms/.env に秘密鍵を生成し、ローカルの cms/ecsite.db に商品8点を登録します。ローカルの認証情報と原画像は非公開です。CMS を外部に公開する前に初期管理者を設定してください。
+1. 管理画面を開き、Cloudflare Access の管理者ポリシーに登録したメールアドレスとワンタイムコードでログインします。
+2. 「商品を追加」または商品行を選びます。商品名、カテゴリー、説明、税込価格を入力し、画像を選びます。画像はブラウザ内で長辺最大 1100px の WebP に変換します。
+3. 画像の変更時には承認状態が「審査中」に戻ります。「承認済み」と「販売中」の両方を設定して保存すると、ストアの再読み込みで表示されます。非公開にする場合は「販売中」を外して保存します。
+4. 「テスト注文」で最新200件の明細を確認し、確認済みまたはキャンセルに変更できます。実決済・在庫引当・配送は行いません。
 
-## 本番ストアと管理画面
+## 開発とテスト
 
-Cloudflare で公開するのはストアと公開 API です。Payload CMS はローカルで起動します。管理者が商品の内容、画像、分類、承認状態を編集します。ローカルだけで試す場合は以下の設定を省略できます。
+Node.js 24、npm 11 を使用します。ルートで npm run setup を実行し、その後は以下のコマンドを使います。
 
-本番へ反映する場合は cms/.env に次の3項目を追加し、CMS を再起動してください。既存の PAYLOAD_SECRET は維持します。
+| コマンド | 内容 |
+|---|---|
+| npm run dev | ストア開発サーバー（localhost:4321） |
+| npm run cms | 従来の Next.js 版 Payload 標準管理画面（127.0.0.1:3000/admin） |
+| npm run build | ストアと公開管理 Worker のビルド |
+| npm test | ストアの公開制御とテスト注文の検証、ビルド、Miniflare での管理 API 統合テスト |
+| npm run deploy:web | ストアのみを再デプロイ |
+| npm run deploy:cms | 管理画面のみを再デプロイ |
 
-- CF_ACCOUNT_ID に Cloudflare のアカウント ID
-- CF_D1_ID に wrangler.json の ecsite の database_id
-- CF_D1_TOKEN に対象アカウントの D1 編集権限を持つ API トークン
+公開版は Workers 上で Payload の商品作成・更新 API を使う専用の React 画面です。読み取りと注文状態の変更は D1 に直接問い合わせます。公開版には Next.js の管理画面、一般ユーザー登録、初期ユーザー作成ページを含めていません。Payload の CLI、リモート画像取得など Worker で使用しない機能は bundle.sh で分離しています。
 
-秘密情報はサーバー環境だけで管理します。設定後は、管理者が商品を保存すると該当 ID を D1 に反映します。画像だけを更新したときも該当商品を再保存してください。「販売中」かつ「承認済み」で表示されます。初期商品以外は画像の登録が必要です。承認状態は商品と画像で共通です。商品削除時には D1 側を非公開にします。D1 とローカルは別の保存先なので、複数の独立した CMS から同一 ID を編集しないでください。CMS の DB と media ディレクトリをバックアップしてください。
+従来のローカル版は初回に apps/cms/.env に秘密鍵を作り、SQLite の ecsite.db を使用します。ローカル版の作業を本番に混ぜないため、通常は CF_D1_TOKEN を設定せず、公開データは公開管理画面で編集してください。既存の publish.ts による片方向同期を明示的に有効にした場合、ローカルの同じ ID の商品で公開商品が上書きされます。
 
-D1 の ecsite_products に商品、WebP 画像（Base64）、承認状態、確認者、更新時刻を保存します。公開ストアのテスト注文は ecsite_test_orders に保存され、Cloudflare の D1 Studio で確認できます。ローカルのテスト注文は Payload の注文一覧で確認できます。両環境の注文は独立しています。
+## Cloudflare 運用
 
-## 検証と再デプロイ
-
-- npm test で公開条件・価格・数量のテストと Astro ビルドを実行します。管理画面の初回起動後に npm test --prefix cms で型検査できます。
-- デプロイ済みの D1 は初期化済みです。別の新規 DB を使う場合のみ wrangler.json のバインディングを変更し、schema.sql を適用してください。初回のデータは管理画面から保存します。
-- Cloudflare へログイン済みの環境で npm run deploy を実行します。デプロイ時に本番 DB のデータを上書きしません。
-- 公開前に販売者情報・返品条件、決済、在庫管理、配送処理、注文の重複防止、送信頻度制限を整備してください。
+- 両 Worker の設定は各アプリ直下の wrangler.json にあります。スキーマは apps/web/schema.sql です。既存の本番 DB は初期化済みです。
+- 管理 Worker のドメイン全体に Access のメール許可ポリシーを設定します。アクセス対象を変更する際は Access のポリシーを編集してください。Worker は Access の署名、発行元、有効期限、アプリケーション AUD を検証します。プレビュー URL は無効です。
+- 新規環境では Access を先に設定し、ACCESS_ISS と ACCESS_AUD、D1 の ID を合わせます。PAYLOAD_SECRET は Worker のシークレットとして設定します。秘密鍵やトークンを Git に含めないでください。
+- 公開後はストアでの商品・画像表示と、未認証の管理 API が Access にリダイレクトされることを確認します。テスト用の Miniflare エントリーポイントは本番バンドルには含みません。
