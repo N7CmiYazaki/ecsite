@@ -5,8 +5,12 @@ import {
   Heart,
   ShoppingBag,
   ArrowRight,
-
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ZoomIn,
+  ArrowUpDown,
+  Link2,
   Plus,
   Minus,
   X,
@@ -14,7 +18,9 @@ import {
   Check,
 } from "lucide-react";
 import catalog from "../catalog.json";
-const cms = import.meta.env.PUBLIC_CMS_URL ?? (import.meta.env.DEV ? "http://127.0.0.1:3000" : "");
+const cms =
+  import.meta.env.PUBLIC_CMS_URL ??
+  (import.meta.env.DEV ? "http://127.0.0.1:3000" : "");
 const yen = (n) => "¥" + n.toLocaleString("ja-JP");
 const demo = catalog.map((p, i) => ({ ...p, id: i + 1 }));
 function useSaved(key, init) {
@@ -41,24 +47,89 @@ export default function Shop() {
   const [cart, save] = useSaved("tone-cart", {}),
     [likes, like] = useSaved("tone-likes", []);
   const [panel, open] = useState(""),
-    [item, select] = useState(null),
+    [pid, select] = useState(null),
+    [sort, sortBy] = useState("おすすめ順"),
+    [slide, setSlide] = useState(0),
+    [retry, reload] = useState(0),
+    [loadError, setLoadError] = useState(false),
+    [copied, setCopied] = useState(false),
     [cat, filter] = useState("すべて"),
     [query, search] = useState("");
   const [pending, wait] = useState(false),
     [error, warn] = useState(""),
     [order, finish] = useState("");
   const dialog = useRef(null);
+  const item = list.find((p) => p.id === pid);
+  const pathFor = (id) => "/?product=" + id;
+  useEffect(() => {
+    function sync() {
+      select(
+        Number(new URLSearchParams(location.search).get("product")) || null,
+      );
+      open("");
+      setCopied(false);
+    }
+    sync();
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+  useEffect(() => {
+    document.title = item ? item.name + " | tone." : "tone. | オンラインストア";
+  }, [item]);
+  const slides = [
+    [
+      "EVERYDAY COLLECTION",
+      "暮らしに、彩りを。",
+      "日用品からファッション、家電まで。",
+      "すべて",
+    ],
+    ...["インテリア", "オーディオ"].flatMap((c) => {
+      const photo = list.find((p) => p.category === c)?.photo;
+      return photo
+        ? [
+            [
+              ...(c === "インテリア"
+                ? [
+                    "HOME & LIVING",
+                    "くつろぎの灯り。",
+                    "お部屋を彩るインテリアを探す。",
+                  ]
+                : [
+                    "AUDIO COLLECTION",
+                    "音のある暮らし。",
+                    "お気に入りの音楽を、もっと身近に。",
+                  ]),
+              c,
+              photo,
+            ],
+          ]
+        : [];
+    }),
+  ];
+  const banner = slides[slide] || slides[0];
+  const info = {
+    "配送・返品":
+      "テスト注文のため、商品の発送や送料の請求はありません。実際の返品手続きも発生しません。",
+    利用規約:
+      "このストアは操作をお試しいただくためのデモです。注文を確定しても売買契約や支払いは発生しません。",
+    プライバシー:
+      "カートとお気に入りはこのブラウザに保存します。テスト注文では、商品名・数量・金額・注文日時と注文番号をサーバーに記録します。氏名・住所・カード情報の入力は不要です。",
+    特定商取引法に基づく表記:
+      "現在はデモ公開中で、商品の販売や代金の受け取りは行っていません。販売事業者や取引条件は未設定です。",
+  };
   useEffect(() => {
     if (location.protocol === "file:" || import.meta.env.PUBLIC_OFFLINE) return;
     (async () => {
-      let preview=false; let page = 1,
+      let preview = false;
+      let page = 1,
         all = [];
       do {
         const r = await fetch(
           cms + "/api/products?depth=1&sort=id&limit=100&page=" + page,
         );
         if (!r.ok) throw Error();
-        const data = await r.json(); preview=!!data.preview;
+        const data = await r.json();
+        preview = !!data.preview;
         all.push(
           ...data.docs.map((p) => ({
             ...p,
@@ -73,11 +144,12 @@ export default function Shop() {
       connect(!preview);
     })().catch(() => {
       if (!import.meta.env.DEV || import.meta.env.PUBLIC_CMS_URL) {
+        setLoadError(true);
         update([]);
         warn("商品情報を取得できませんでした");
       }
     });
-  }, []);
+  }, [retry]);
   useEffect(() => {
     let d = dialog.current;
     if (panel) {
@@ -90,13 +162,64 @@ export default function Shop() {
     total = rows.reduce((n, p) => n + p.price * cart[p.id], 0);
   const categories = ["すべて", ...new Set(list.map((p) => p.category))];
   const visible = list.filter((p) => cat === "すべて" || cat === p.category);
+  if (sort === "価格の安い順") visible.sort((a, b) => a.price - b.price);
+  if (sort === "価格の高い順") visible.sort((a, b) => b.price - a.price);
+  if (sort === "新着順") visible.sort((a, b) => b.id - a.id);
+  function add(p) {
+    change(p.id, (cart[p.id] || 0) + 1);
+    open("カート");
+  }
+  function grid(products) {
+    return (
+      <div className="grid grid-cols-2 min-[801px]:grid-cols-4 gap-x-4 gap-y-8 lg:gap-x-6">
+        {products.map((p) => (
+          <article key={p.id} className="product">
+            <a
+              className="card"
+              href={pathFor(p.id)}
+              onClick={(e) => {
+                if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
+                  e.preventDefault();
+                  details(p);
+                }
+              }}
+            >
+              <img
+                className="rounded-2xl"
+                loading="lazy"
+                src={p.photo}
+                alt={p.name}
+              />
+              <span className="kind">{p.category}</span>
+              <strong>{p.name}</strong>
+              <span className="price">
+                {yen(p.price)} <span>税込</span>
+              </span>
+            </a>
+            {favorite(p)}
+            <button
+              className="add"
+              disabled={cart[p.id] >= 10}
+              onClick={() => add(p)}
+            >
+              <ShoppingBag size={16} />
+              {cart[p.id] >= 10 ? "上限の10点です" : "カートに追加"}
+            </button>
+          </article>
+        ))}
+      </div>
+    );
+  }
   function change(id, n) {
     save({ ...cart, [id]: Math.min(10, Math.max(0, n)) });
     warn("");
   }
   function details(p) {
-    select(p);
-    open("商品詳細");
+    history.pushState({ fromStore: true }, "", pathFor(p.id));
+    open("");
+    select(p.id);
+    setCopied(false);
+    window.scrollTo(0, 0);
   }
   function favorite(p) {
     const liked = likes.includes(p.id);
@@ -116,7 +239,19 @@ export default function Shop() {
   function go(c) {
     filter(c);
     open("");
-    document.getElementById("items").scrollIntoView({ behavior: "smooth" });
+    if (pid) {
+      history.pushState({}, "", "/");
+      select(null);
+    }
+    requestAnimationFrame(() =>
+      document
+        .getElementById("items")
+        ?.scrollIntoView({
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "instant"
+            : "smooth",
+        }),
+    );
   }
   async function send() {
     wait(true);
@@ -184,48 +319,251 @@ export default function Shop() {
         </aside>
       </header>
       <main>
-        <section className="hero rounded-3xl overflow-hidden">
-          <motion.div
-            initial={{ opacity: 0.4, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.65 }}
-          >
-            <small>
-              <em /> EVERYDAY COLLECTION
-            </small>
-            <h1>暮らしに、彩りを。</h1>
-            <p>日用品からファッション、家電まで。</p>
-            <button className="pill" onClick={() => go("すべて")}>
-              商品を見る <ArrowRight size={19} />
+        {loadError ? (
+          <div className="notice" role="alert">
+            商品情報を取得できませんでした。
+            <button
+              className="pill"
+              onClick={() => {
+                update(null);
+                setLoadError(false);
+                warn("");
+                reload(retry + 1);
+              }}
+            >
+              再読み込み
             </button>
-          </motion.div>
-        </section>
-        <section id="items">
-          <div className="flex items-center gap-3 mb-6"><h2>商品一覧</h2><span className="text-stone-500">{visible.length}件</span></div>
-          <div className="flex gap-2 flex-wrap mb-7">{categories.map(c=><button key={c} aria-pressed={c===cat} onClick={()=>filter(c)} className={"rounded-full text-sm px-4 py-2 border border-solid transition-colors "+(cat===c?"text-white bg-stone-900 border-stone-900":"bg-white text-stone-800 border-stone-200 hover:bg-stone-100")}>{c}</button>)}</div>
-          <div className="grid grid-cols-2 min-[801px]:grid-cols-4 gap-x-4 gap-y-8 lg:gap-x-6">
-            {visible.map((p) => (
-              <article key={p.id}>
-                <button className="card" onClick={() => details(p)}>
-                  <img className="rounded-2xl" loading="lazy" src={p.photo} alt={p.name} />
-                  <sub>{p.category}</sub>
-                  <strong>{p.name}</strong>
-                  {yen(p.price)}
-                </button>
-                {favorite(p)}
-              </article>
-            ))}
           </div>
-          {!visible.length && <p>{error || (loaded ? "販売中の商品はありません。" : "商品を読み込んでいます…")}</p>}
-        </section>
+        ) : pid ? (
+          !loaded ? (
+            <div className="skeleton detailLoad" />
+          ) : !item ? (
+            <div className="notice">
+              この商品は現在表示できません。<a href="/">商品一覧へ戻る</a>
+            </div>
+          ) : (
+            <section className="detail">
+              <button className="back" onClick={() => go(cat)}>
+                <ChevronLeft size={17} />
+                商品一覧へ戻る
+              </button>
+              <div className="split">
+                <article>
+                  <button
+                    className="zoom"
+                    aria-label="商品画像を拡大"
+                    onClick={() => open("画像を拡大")}
+                  >
+                    <img
+                      className="rounded-3xl"
+                      src={item.photo}
+                      alt={item.name}
+                    />
+                    <ZoomIn />
+                  </button>
+                  {favorite(item)}
+                </article>
+                <div className="summary">
+                  <button onClick={() => go(item.category)}>
+                    {item.category}
+                    <ChevronRight size={15} />
+                  </button>
+                  <h1>{item.name}</h1>
+                  <div className="price">
+                    {yen(item.price)} <span>税込</span>
+                  </div>
+                  <p>{item.description}</p>
+                  <button
+                    className="dark"
+                    disabled={cart[item.id] >= 10}
+                    onClick={() => add(item)}
+                  >
+                    <ShoppingBag size={20} />
+                    {cart[item.id] >= 10 ? "上限の10点です" : "カートに追加"}
+                  </button>
+                  <button
+                    className="share"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(location.href);
+                        setCopied(true);
+                      } catch {
+                        open("商品リンク");
+                      }
+                    }}
+                  >
+                    <Link2 size={17} />
+                    {copied ? "リンクをコピーしました" : "商品リンクをコピー"}
+                  </button>
+                  <button className="line" onClick={() => open("配送・返品")}>
+                    配送・返品
+                    <ChevronRight size={16} />
+                  </button>
+                  <p className="hint">
+                    デモストアのため、請求・発送はありません。
+                  </p>
+                </div>
+              </div>
+              {list.length > 1 && (
+                <>
+                  <h2>こちらもおすすめ</h2>
+                  {grid(
+                    list
+                      .filter((p) => p.id !== pid)
+                      .sort(
+                        (a, b) =>
+                          Number(b.category === item.category) -
+                          Number(a.category === item.category),
+                      )
+                      .slice(0, 4),
+                  )}
+                </>
+              )}
+            </section>
+          )
+        ) : (
+          <>
+            <section
+              aria-label="特集"
+              className={
+                "hero rounded-3xl overflow-hidden" +
+                (banner[4] ? " feature" : "")
+              }
+              data-category={banner[3]}
+            >
+              {banner[4] && (
+                <img className="featurePic" src={banner[4]} alt="" />
+              )}
+              <motion.div
+                key={slide}
+                className="copy"
+                initial={{ opacity: 0.55, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3 }}
+              >
+                <small>
+                  <em />
+                  {banner[0]}
+                </small>
+                <h1>{banner[1]}</h1>
+                <p>{banner[2]}</p>
+                <button className="pill" onClick={() => go(banner[3])}>
+                  {slide ? banner[3] + "を見る" : "商品を見る"}{" "}
+                  <ArrowRight size={19} />
+                </button>
+              </motion.div>
+              {slides.length > 1 && (
+                <div className="switch">
+                  <button
+                    aria-label="前の特集"
+                    onClick={() =>
+                      setSlide((slide + slides.length - 1) % slides.length)
+                    }
+                  >
+                    <ChevronLeft size={18} />
+                  </button>
+                  <span aria-live="polite">
+                    0{slide + 1}　/　0{slides.length}
+                  </span>
+                  <button
+                    aria-label="次の特集"
+                    onClick={() => setSlide((slide + 1) % slides.length)}
+                  >
+                    <ChevronRight size={18} />
+                  </button>
+                </div>
+              )}
+            </section>
+            <section id="items">
+              <div className="heading">
+                <h2>商品一覧</h2>
+                {loaded && <span>{visible.length}件</span>}
+                <label className="sort">
+                  <ArrowUpDown size={16} />
+                  <select
+                    aria-label="並べ替え"
+                    value={sort}
+                    onChange={(e) => sortBy(e.target.value)}
+                  >
+                    {[
+                      "おすすめ順",
+                      "新着順",
+                      "価格の安い順",
+                      "価格の高い順",
+                    ].map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                  </select>
+                  <ChevronDown size={15} />
+                </label>
+              </div>
+              <div className="chips">
+                {categories.map((c) => (
+                  <button
+                    key={c}
+                    aria-pressed={c === cat}
+                    onClick={(e) => {
+                      filter(c);
+                      e.currentTarget.scrollIntoView({
+                        block: "nearest",
+                        inline: "nearest",
+                      });
+                    }}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+              {!loaded ? (
+                <div
+                  className="grid grid-cols-2 min-[801px]:grid-cols-4 gap-5"
+                  role="status"
+                  aria-label="商品を読み込み中"
+                >
+                  {Array.from({ length: 8 }, (_, i) => (
+                    <div className="skeleton" key={i} />
+                  ))}
+                </div>
+              ) : visible.length ? (
+                grid(visible)
+              ) : (
+                <p>販売中の商品はありません。</p>
+              )}
+            </section>
+          </>
+        )}
       </main>
       <footer>
-        <a className="logo" href="/">
-          tone<span>.</span>
-        </a>
-        <button onClick={() => open("ご利用ガイド")}>ご利用ガイド</button>
+        <div>
+          <a className="logo" href="/">
+            tone<span>.</span>
+          </a>
+          <p>デモストア ・ 請求、発送はありません</p>
+        </div>
+        <div>
+          <h3>ショッピングガイド</h3>
+          {["ご利用ガイド", "配送・返品", "お気に入り"].map((x) => (
+            <button key={x} onClick={() => open(x)}>
+              {x}
+            </button>
+          ))}
+        </div>
+        <div>
+          <h3>ストア情報</h3>
+          {[
+            "tone. について",
+            "利用規約",
+            "プライバシー",
+            "特定商取引法に基づく表記",
+          ].map((x) => (
+            <button key={x} onClick={() => open(x)}>
+              {x}
+            </button>
+          ))}
+        </div>
       </footer>
-      <dialog className="sm:rounded-l-3xl"
+      <dialog
+        className={panel === "画像を拡大" ? "lightbox" : "sm:rounded-l-3xl"}
         ref={dialog}
         aria-label={panel}
         onCancel={(e) => {
@@ -305,7 +643,12 @@ export default function Shop() {
                     className="line"
                     onClick={() => details(p)}
                   >
-                    <img className="rounded-2xl" loading="lazy" src={p.photo} alt="" />
+                    <img
+                      className="rounded-2xl"
+                      loading="lazy"
+                      src={p.photo}
+                      alt=""
+                    />
                     {p.name}　{yen(p.price)}
                     <ArrowRight />
                   </button>
@@ -317,34 +660,28 @@ export default function Shop() {
                     : "お気に入りの商品はありません。"}
                 </p>
               ))}
-            {panel === "商品詳細" && (
-              <>
-                <article>
-                  <img className="rounded-2xl" src={item.photo} alt={item.name} />
-                  {favorite(item)}
-                </article>
-                <sub>{item.category}</sub>
-                <h2>{item.name}</h2>
-                {yen(item.price)}（税込）<p>{item.description}</p>
-                <button
-                  className="dark"
-                  disabled={cart[item.id] >= 10}
-                  onClick={() => {
-                    change(item.id, (cart[item.id] || 0) + 1);
-                    open("カート");
-                  }}
-                >
-                  {cart[item.id] >= 10 ? "上限の10点です" : "カートに入れる"}
-                  <ShoppingBag size={19} />
-                </button>
-              </>
+            {info[panel] && <p>{info[panel]}</p>}
+            {panel === "商品リンク" && (
+              <input
+                readOnly
+                value={location.href}
+                onFocus={(e) => e.target.select()}
+              />
+            )}
+            {panel === "画像を拡大" && item && (
+              <img src={item.photo} alt={item.name} />
             )}
             {["カート", "注文内容の確認"].includes(panel) &&
               (rows.length ? (
                 <>
                   {rows.map((p) => (
                     <div className="line" key={p.id}>
-                      <img className="rounded-2xl" loading="lazy" src={p.photo} alt="" />
+                      <img
+                        className="rounded-2xl"
+                        loading="lazy"
+                        src={p.photo}
+                        alt=""
+                      />
                       <div>
                         {p.name}
                         <div className="qty">
@@ -371,6 +708,9 @@ export default function Shop() {
                       {yen(p.price * cart[p.id])}
                     </div>
                   ))}
+                  <div className="line">
+                    送料<span>発送なし（デモ）</span>
+                  </div>
                   <div className="line">
                     合計（税込）<strong>{yen(total)}</strong>
                   </div>
