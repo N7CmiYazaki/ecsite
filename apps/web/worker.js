@@ -1,3 +1,4 @@
+import { page as servePage } from "./pages.js";
 import catalog from "./catalog.json" with { type: "json" };
 const publicRows = "active=1 AND approval='approved'";
 const json = (data, status = 200) =>
@@ -13,7 +14,10 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
     if (env.DB && /^\/p[0-9]+\.webp$/.test(path)) return json({}, 404);
-    if (!path.startsWith("/api/")) return env.ASSETS.fetch(request);
+    if (!path.startsWith("/api/"))
+      return env.DB
+        ? servePage(request, env, publicRows)
+        : env.ASSETS.fetch(request);
     const db = env.DB;
     if (path === "/api/products" && request.method === "GET") {
       if (!db)
@@ -70,6 +74,19 @@ export default {
         !request.headers.get("content-type")?.startsWith("application/json")
       )
         return json({}, 403);
+      if (env.TEST_ORDERS) {
+        const limit = await env.TEST_ORDERS.limit({
+          key: request.headers.get("CF-Connecting-IP") || "unknown",
+        });
+        if (!limit.success)
+          return Response.json(
+            { error: "rate_limit" },
+            {
+              status: 429,
+              headers: { "Retry-After": "60", "Cache-Control": "no-store" },
+            },
+          );
+      }
       if (Number(request.headers.get("content-length") || Infinity) > 4096)
         return json({}, 413);
       const rows = await request.json().catch(() => null);

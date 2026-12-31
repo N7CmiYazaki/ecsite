@@ -1,3 +1,4 @@
+import { categoryPath, productPath, metadata, syncHead } from "./metadata.js";
 import Gallery from "./Gallery";
 import { useState, useEffect, useRef } from "react";
 import { motion, MotionConfig } from "motion/react";
@@ -62,9 +63,32 @@ export default function Shop() {
   useEffect(() => setPhotoIndex(0), [pid]);
   const dialog = useRef(null);
   const item = list.find((p) => p.id === pid);
-  const pathFor = (id) => "/?product=" + id;
+  const pathFor = productPath;
+  const [routed, setRouted] = useState(false);
+  const group = cat === "すべて" ? null : cat;
+  function crumbs(product) {
+    const category = product?.category || group;
+    return (
+      <nav className="crumbs" aria-label="パンくず">
+        <a href="/">ホーム</a>
+        <ChevronRight size={14} />
+        {product ? (
+          <>
+            <a href={categoryPath(category)}>{category}</a>
+            <ChevronRight size={14} />
+            <span aria-current="page">{product.name}</span>
+          </>
+        ) : (
+          <span aria-current="page">{category}</span>
+        )}
+      </nav>
+    );
+  }
   useEffect(() => {
     function sync() {
+      const q = new URLSearchParams(location.search);
+      filter(q.has("product") ? "すべて" : q.get("category") || "すべて");
+      setRouted(true);
       select(
         Number(new URLSearchParams(location.search).get("product")) || null,
       );
@@ -76,8 +100,24 @@ export default function Shop() {
     return () => window.removeEventListener("popstate", sync);
   }, []);
   useEffect(() => {
-    document.title = item ? item.name + " | tone." : "tone. | オンラインストア";
-  }, [item]);
+    if (!routed || !loaded || (pid && !item)) return;
+    syncHead(
+      metadata(
+        location.origin,
+        item,
+        group,
+        list.find((p) => p.category === group)?.photo,
+      ),
+    );
+    const active = document.querySelector(".chips [aria-pressed=true]");
+    if (active) {
+      const box = active.parentElement;
+      box.scrollLeft +=
+        active.getBoundingClientRect().left -
+        box.getBoundingClientRect().left -
+        (box.clientWidth - active.clientWidth) / 2;
+    }
+  }, [routed, loaded, item, group, pid]);
   const slides = [
     [
       "EVERYDAY COLLECTION",
@@ -109,6 +149,7 @@ export default function Shop() {
     }),
   ];
   const banner = slides[slide] || slides[0];
+  const featured = list.find((p) => p.category === "バッグ") || list[0];
   const info = {
     "配送・返品":
       "テスト注文のため、商品の発送や送料の請求はありません。実際の返品手続きも発生しません。",
@@ -218,6 +259,7 @@ export default function Shop() {
   }
   function details(p) {
     history.pushState({ fromStore: true }, "", pathFor(p.id));
+    filter("すべて");
     open("");
     select(p.id);
     setCopied(false);
@@ -238,19 +280,15 @@ export default function Shop() {
       </button>
     );
   }
-  function go(c) {
-    filter(c);
-    open("");
-    if (pid) {
-      history.pushState({}, "", "/");
-      select(null);
+  function chooseCategory(c) {
+    if (c !== cat) {
+      history.pushState({}, "", categoryPath(c));
+      filter(c);
     }
     requestAnimationFrame(() =>
-      document.getElementById("items")?.scrollIntoView({
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "instant"
-          : "smooth",
-      }),
+      document
+        .getElementById("items")
+        ?.scrollIntoView({ block: "start", behavior: "instant" }),
     );
   }
   async function send() {
@@ -264,6 +302,12 @@ export default function Shop() {
           rows.map((p) => ({ id: p.id, price: p.price, qty: cart[p.id] })),
         ),
       });
+      if (r.status === 429) {
+        warn(
+          "注文の送信回数が上限に達しました。1分ほど待ってから再度お試しください。",
+        );
+        return;
+      }
       if (!r.ok) throw Error();
       finish((await r.json()).id);
       save({});
@@ -298,7 +342,7 @@ export default function Shop() {
           tone<span>.</span>
         </a>
         <nav>
-          <button onClick={() => go("すべて")}>すべての商品</button>
+          <a href="/#items">すべての商品</a>
           <button onClick={() => open("カテゴリー")}>
             カテゴリー <ChevronDown size={15} />
           </button>
@@ -343,10 +387,7 @@ export default function Shop() {
             </div>
           ) : (
             <section className="detail">
-              <button className="back" onClick={() => go(cat)}>
-                <ChevronLeft size={17} />
-                商品一覧へ戻る
-              </button>
+              {crumbs(item)}
               <div className="split">
                 <Gallery
                   item={item}
@@ -357,10 +398,6 @@ export default function Shop() {
                   {favorite(item)}
                 </Gallery>
                 <div className="summary">
-                  <button onClick={() => go(item.category)}>
-                    {item.category}
-                    <ChevronRight size={15} />
-                  </button>
                   <h1>{item.name}</h1>
                   <div className="price">
                     {yen(item.price)} <span>税込</span>
@@ -416,60 +453,84 @@ export default function Shop() {
           )
         ) : (
           <>
-            <section
-              aria-label="特集"
-              className={
-                "hero rounded-3xl overflow-hidden" +
-                (banner[4] ? " feature" : "")
-              }
-              data-category={banner[3]}
-            >
-              {banner[4] && (
-                <img className="featurePic" src={banner[4]} alt="" />
-              )}
-              <motion.div
-                key={slide}
-                className="copy"
-                initial={{ opacity: 0.55, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3 }}
+            {!group && (
+              <section
+                aria-label="特集"
+                className={
+                  "hero rounded-3xl overflow-hidden" +
+                  (banner[4] ? " feature" : "")
+                }
+                data-category={banner[3]}
               >
-                <small>
-                  <em />
-                  {banner[0]}
-                </small>
-                <h1>{banner[1]}</h1>
-                <p>{banner[2]}</p>
-                <button className="pill" onClick={() => go(banner[3])}>
-                  {slide ? banner[3] + "を見る" : "商品を見る"}{" "}
-                  <ArrowRight size={19} />
-                </button>
-              </motion.div>
-              {slides.length > 1 && (
-                <div className="switch">
-                  <button
-                    aria-label="前の特集"
-                    onClick={() =>
-                      setSlide((slide + slides.length - 1) % slides.length)
+                {routed && (
+                  <img
+                    key={banner[0]}
+                    className={banner[4] ? "featurePic" : "heroScene"}
+                    src={banner[4] || "/hero.webp"}
+                    alt={
+                      banner[4]
+                        ? banner[3] +
+                          "特集　" +
+                          (list.find((p) => p.photo === banner[4])?.name || "")
+                        : "トートバッグ、ヘッドホン、マグカップのある風景"
                     }
-                  >
-                    <ChevronLeft size={18} />
-                  </button>
-                  <span aria-live="polite">
-                    0{slide + 1}　/　0{slides.length}
-                  </span>
-                  <button
-                    aria-label="次の特集"
-                    onClick={() => setSlide((slide + 1) % slides.length)}
-                  >
-                    <ChevronRight size={18} />
-                  </button>
-                </div>
-              )}
-            </section>
-            <section id="items">
+                    fetchPriority="high"
+                  />
+                )}
+                <motion.div
+                  key={slide}
+                  className="copy"
+                  initial={{ opacity: 0.55, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  <small>
+                    <em />
+                    {banner[0]}
+                  </small>
+                  <h1>{banner[1]}</h1>
+                  <p>{banner[2]}</p>
+                  {slide ? (
+                    <a className="pill" href={categoryPath(banner[3])}>
+                      {banner[3]}特集を見る
+                      <ArrowRight size={19} />
+                    </a>
+                  ) : featured ? (
+                    <a className="pill" href={pathFor(featured.id)}>
+                      注目の一品を見る
+                      <ArrowRight size={19} />
+                    </a>
+                  ) : (
+                    <span className="ctaSpace" />
+                  )}
+                </motion.div>
+                {slides.length > 1 && (
+                  <div className="switch">
+                    <button
+                      aria-label="前の特集"
+                      onClick={() =>
+                        setSlide((slide + slides.length - 1) % slides.length)
+                      }
+                    >
+                      <ChevronLeft size={18} />
+                    </button>
+                    <span aria-live="polite">
+                      0{slide + 1}　/　0{slides.length}
+                    </span>
+                    <button
+                      aria-label="次の特集"
+                      onClick={() => setSlide((slide + 1) % slides.length)}
+                    >
+                      <ChevronRight size={18} />
+                    </button>
+                  </div>
+                )}
+              </section>
+            )}
+            <section id="items" className={group ? "categoryPage" : ""}>
+              {group && crumbs()}
               <div className="heading">
-                <h2>商品一覧</h2>
+                {group ? <h1>{group}</h1> : <h2>商品一覧</h2>}
                 {loaded && <span>{visible.length}件</span>}
                 <label className="sort">
                   <ArrowUpDown size={16} />
@@ -495,13 +556,7 @@ export default function Shop() {
                   <button
                     key={c}
                     aria-pressed={c === cat}
-                    onClick={(e) => {
-                      filter(c);
-                      e.currentTarget.scrollIntoView({
-                        block: "nearest",
-                        inline: "nearest",
-                      });
-                    }}
+                    onClick={() => chooseCategory(c)}
                   >
                     {c}
                   </button>
@@ -535,7 +590,7 @@ export default function Shop() {
         </div>
         <div>
           <h3>ショッピングガイド</h3>
-          {["ご利用ガイド", "配送・返品", "お気に入り"].map((x) => (
+          {["ご利用ガイド", "配送・返品"].map((x) => (
             <button key={x} onClick={() => open(x)}>
               {x}
             </button>
@@ -587,11 +642,22 @@ export default function Shop() {
             {["メニュー", "カテゴリー"].includes(panel) && (
               <>
                 {categories.map((c) => (
-                  <button className="line" key={c} onClick={() => go(c)}>
+                  <a
+                    className="line"
+                    key={c}
+                    href={categoryPath(c)}
+                    onClick={() => open("")}
+                  >
                     {c}
-                    {cat === c ? <Check /> : <ArrowRight />}
-                  </button>
+                    {(item?.category || cat) === c ? <Check /> : <ArrowRight />}
+                  </a>
                 ))}
+                {panel === "メニュー" && (
+                  <button className="line" onClick={() => open("お気に入り")}>
+                    お気に入り
+                    <Heart size={18} />
+                  </button>
+                )}
                 {panel === "メニュー" && (
                   <button
                     className="line"
@@ -609,10 +675,6 @@ export default function Shop() {
                   tone.
                   は、毎日の暮らしに役立つものを集めたオンラインストアです。バッグや食器、インテリア、家電など、カテゴリーを横断してお気に入りを探せます。
                 </p>
-                <button className="line" onClick={() => open("ご利用ガイド")}>
-                  ご利用ガイド
-                  <ArrowRight />
-                </button>
               </>
             )}
             {panel === "ご利用ガイド" && (

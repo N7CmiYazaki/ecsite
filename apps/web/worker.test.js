@@ -10,6 +10,7 @@ test("only approved images and products can be read and ordered", async () => {
     DB: {
       prepare(sql) {
         return {
+          all: () => ({ results: d.prepare(sql).all() }),
           bind(...args) {
             const s = d.prepare(sql);
             return {
@@ -59,5 +60,24 @@ test("only approved images and products can be read and ordered", async () => {
     d.prepare("SELECT total FROM ecsite_test_orders").get().total,
     3300,
   );
+  env.TEST_ORDERS = { limit: async () => ({ success: false }) };
+  assert.equal((await send(1)).status, 429);
+  env.ASSETS = {
+    fetch: async () =>
+      new Response('<html><head><title>old</title><meta name="description" content="old"></head></html>'),
+  };
+  const page = (path) => worker.fetch(new Request("https://example.org/" + path), env);
+  assert.equal((await page("?product=2")).status, 404);
+  assert.equal((await page("?category=none")).status, 404);
+  const sitemap = await (await page("sitemap.xml")).text();
+  assert.match(sitemap, /product=1/);
+  assert.doesNotMatch(sitemap, /product=[23]/);
+  assert.match(await (await page("?category=test")).text(), /CollectionPage/);
+  d.prepare("UPDATE ecsite_products SET name=? WHERE id=1").run("</script><b>");
+  const detail = await (await page("?product=1")).text();
+  assert.match(detail, /"@type":"Product"/);
+  assert.match(detail, /property="og:image"/);
+  assert.match(detail, /rel="canonical" href="https:\/\/example.org\/\?product=1"/);
+  assert.doesNotMatch(detail, /<b>/);
   d.close();
 });

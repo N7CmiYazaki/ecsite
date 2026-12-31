@@ -14,5 +14,15 @@
       "database_name": "ecsite",
       "database_id": "a1873b4e-9996-41e1-99ce-c01e941fe879"
     }
+  ],
+  "ratelimits": [
+    {
+      "name": "TEST_ORDERS",
+      "namespace_id": "62031",
+      "simple": {
+        "limit": 6,
+        "period": 60
+      }
+    }
   ]
 }
