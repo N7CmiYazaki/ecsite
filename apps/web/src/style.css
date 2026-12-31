@@ -101,7 +101,7 @@
     display: flex;
     align-items: center;
     aspect-ratio: 16 / 9;
-    margin: 0 var(--pad);
+    margin: 0;
     min-height: 0;
     background: #ffe4ae;
     color: #20231e;
@@ -373,6 +373,70 @@ header {
 }
 body {
   --pad: max(5.2vw, (100vw - 1450px)/2);
+}
+.featureRail {
+  margin: 0 var(--pad);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+.featureRail .hero {
+  max-width: 752px;
+  width: 100%;
+  container-type: inline-size;
+}
+.featurePreview { display: none; }
+@media (min-width: 960px) {
+  .featureRail {
+    grid-template-columns: 1fr min(58%, 752px) 1fr;
+    gap: min(1.5vw, 24px);
+    max-width: 1460px;
+    margin-inline: auto;
+    width: calc(100% - 2 * var(--pad));
+  }
+  .featureRail .hero { grid-column: 2; grid-row: 1; }
+  .featurePreview {
+    display: block;
+    position: relative;
+    width: 100%;
+    border-radius: 22px;
+    overflow: hidden;
+    grid-row: 1;
+    background: #f4f3ef;
+  }
+  .featurePreview img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform .35s;
+  }
+  .featurePreview[data-scene="true"] img { object-position: 84% center; }
+  .featurePreview span {
+    position: absolute;
+    inset: auto 14px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-radius: 32px;
+    padding: 11px 15px;
+    background: #fffffff2;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .featurePreview:hover img { transform: scale(1.04); }
+  }
+}
+@media (min-width: 801px) {
+  .featureRail .hero { padding: 0 min(3vw, 38px); }
+  .hero h1 { font-size: 4.65cqw; margin: 2.4cqw 0 1.3cqw; }
+  .hero p { font-size: clamp(11px, 1.83cqw, 14px); letter-spacing: .02em; }
+  .hero small { font-size: clamp(9px, 1.45cqw, 11px); gap: 8px; }
+  .hero em { width: 3cqw; }
+  .hero .pill { margin-top: 4cqw; padding: 12px 18px; gap: 16px; font-size: 13px; }
+  .switch { right: 14px; bottom: 12px; gap: 4px; padding: 1px; }
 }
 .hero {
   transition: background-color .45s;

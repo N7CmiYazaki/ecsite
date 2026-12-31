@@ -183,6 +183,21 @@ export default function Shop() {
     };
   }, [onHome, count, panel, paused, reading, hovering, slide]);
   const banner = slides[slide] || slides[0];
+  function preview(offset) {
+    if (count < 3) return null;
+    const index = (slide + offset + count) % count;
+    const entry = slides[index];
+    return (
+      <button
+        className="featurePreview" data-scene={!entry[4]}
+        aria-label={(entry[4] ? entry[3] : "日用品") + "の特集を表示"}
+        onClick={() => setSlide(index)}
+      >
+        <img src={entry[4] || "/hero.webp"} alt="" />
+        <span>{entry[4] ? entry[3] : "日用品"}<ArrowRight size={16} /></span>
+      </button>
+    );
+  }
   const featured = list.find((p) => p.category === "バッグ") || list[0];
   const info = {
     "配送・返品":
@@ -493,86 +508,92 @@ export default function Shop() {
                 aria-roledescription="カルーセル"
                 onPointerEnter={(e) => e.pointerType === "mouse" && setHovering(true)}
                 onPointerLeave={() => setHovering(false)}
-                className={
-                  "hero rounded-3xl overflow-hidden" +
-                  (banner[4] ? " feature" : "")
-                }
-                data-category={banner[3]}
+                className="featureRail"
               >
-                {routed && (
-                  <img
-                    key={banner[0]}
-                    className={banner[4] ? "featurePic" : "heroScene"}
-                    src={banner[4] || "/hero.webp"}
-                    alt={
-                      banner[4]
-                        ? banner[3] +
-                          "特集　" +
-                          (list.find((p) => p.photo === banner[4])?.name || "")
-                        : "トートバッグ、ヘッドホン、マグカップのある風景"
-                    }
-                    fetchPriority="high"
-                  />
-                )}
-                <motion.div
-                  key={slide}
-                  className="copy"
-                  onFocus={() => setReading(true)}
-                  onBlur={() => setReading(false)}
-                  initial={{ opacity: 0.55, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3 }}
+                {preview(-1)}
+                <div
+                  className={
+                    "hero rounded-3xl overflow-hidden" +
+                    (banner[4] ? " feature" : "")
+                  }
+                  data-category={banner[3]}
                 >
-                  <small>
-                    <em />
-                    {banner[0]}
-                  </small>
-                  <h1>{banner[1]}</h1>
-                  <p>{banner[2]}</p>
-                  {slide ? (
-                    <a className="pill" href={categoryPath(banner[3])}>
-                      {banner[3]}特集を見る
-                      <ArrowRight size={19} />
-                    </a>
-                  ) : featured ? (
-                    <a className="pill" href={pathFor(featured.id)}>
-                      注目の一品を見る
-                      <ArrowRight size={19} />
-                    </a>
-                  ) : (
-                    <span className="ctaSpace" />
-                  )}
-                </motion.div>
-                {slides.length > 1 && (
-                  <div className="switch">
-                    <button
-                      aria-label={paused ? "自動再生を開始" : "自動再生を停止"}
-                      onClick={() => {
-                        if (paused) setHovering(false);
-                        setPaused(!paused);
-                      }}
-                    >
-                      {paused ? <Play size={16} /> : <Pause size={16} />}
-                    </button>
-                    <button
-                      aria-label="前の特集"
-                      onClick={() =>
-                        setSlide((slide + slides.length - 1) % slides.length)
+                  {routed && (
+                    <img
+                      key={banner[0]}
+                      className={banner[4] ? "featurePic" : "heroScene"}
+                      src={banner[4] || "/hero.webp"}
+                      alt={
+                        banner[4]
+                          ? banner[3] +
+                            "特集　" +
+                            (list.find((p) => p.photo === banner[4])?.name || "")
+                          : "トートバッグ、ヘッドホン、マグカップのある風景"
                       }
-                    >
-                      <ChevronLeft size={18} />
-                    </button>
-                    <span aria-live={paused ? "polite" : "off"}>
-                      0{slide + 1}　/　0{slides.length}
-                    </span>
-                    <button
-                      aria-label="次の特集"
-                      onClick={() => setSlide((slide + 1) % slides.length)}
-                    >
-                      <ChevronRight size={18} />
-                    </button>
-                  </div>
-                )}
+                      fetchPriority="high"
+                    />
+                  )}
+                  <motion.div
+                    key={slide}
+                    className="copy"
+                    onFocus={() => setReading(true)}
+                    onBlur={() => setReading(false)}
+                    initial={{ opacity: 0.55, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3 }}
+                  >
+                    <small>
+                      <em />
+                      {banner[0]}
+                    </small>
+                    <h1>{banner[1]}</h1>
+                    <p>{banner[2]}</p>
+                    {slide ? (
+                      <a className="pill" href={categoryPath(banner[3])}>
+                        {banner[3]}特集を見る
+                        <ArrowRight size={19} />
+                      </a>
+                    ) : featured ? (
+                      <a className="pill" href={pathFor(featured.id)}>
+                        注目の一品を見る
+                        <ArrowRight size={19} />
+                      </a>
+                    ) : (
+                      <span className="ctaSpace" />
+                    )}
+                  </motion.div>
+                  {slides.length > 1 && (
+                    <div className="switch">
+                      <button
+                        aria-label={paused ? "自動再生を開始" : "自動再生を停止"}
+                        onClick={() => {
+                          if (paused) setHovering(false);
+                          setPaused(!paused);
+                        }}
+                      >
+                        {paused ? <Play size={16} /> : <Pause size={16} />}
+                      </button>
+                      <button
+                        aria-label="前の特集"
+                        onClick={() =>
+                          setSlide((slide + slides.length - 1) % slides.length)
+                        }
+                      >
+                        <ChevronLeft size={18} />
+                      </button>
+                      <span aria-live={paused ? "polite" : "off"}>
+                        0{slide + 1}　/　0{slides.length}
+                      </span>
+                      <button
+                        aria-label="次の特集"
+                        onClick={() => setSlide((slide + 1) % slides.length)}
+                      >
+                        <ChevronRight size={18} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {preview(1)}
               </section>
             )}
             <section id="items" className={group ? "categoryPage" : ""}>
