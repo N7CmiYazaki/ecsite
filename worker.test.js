@@ -1,0 +1,58 @@
+import { DatabaseSync } from "node:sqlite";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import worker from "./worker.js";
+test("only approved images and products can be read and ordered", async () => {
+  const d = new DatabaseSync(":memory:");
+  d.exec(readFileSync("schema.sql", "utf8"));
+  const env = {
+    DB: {
+      prepare(sql) {
+        return {
+          bind(...args) {
+            const s = d.prepare(sql);
+            return {
+              all: () => ({ results: s.all(...args) }),
+              first: () => s.get(...args),
+              run: () => s.run(...args),
+            };
+          },
+        };
+      },
+    },
+  };
+  for (const [i, status] of ["approved", "pending", "rejected"].entries()) {
+    d.prepare(
+      "INSERT INTO ecsite_products(id,name,category,description,price,active,approval,image_webp) VALUES(?, 'test','test','test',1650,1,?,'YWJj')",
+    ).run(i + 1, status);
+  }
+  const get = (path, init) =>
+    worker.fetch(new Request("https://example.org/api/" + path, init), env);
+  const send = (id, price = 1650, qty = 2) => {
+    let body = JSON.stringify([{ id, price, qty }]);
+    return get("test-order", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://example.org",
+        "Content-Length": String(body.length),
+      },
+      body,
+    });
+  };
+  assert.equal((await (await get("products")).json()).docs.length, 1);
+  assert.equal((await get("images/1")).status, 200);
+  for (let i of [2, 3]) {
+    assert.equal((await get("images/" + i)).status, 404);
+    assert.equal((await send(i)).status, 409);
+  }
+  assert.equal((await send(1, 2)).status, 409);
+  assert.equal((await send(1, 1650, 11)).status, 400);
+  assert.equal((await send(1)).status, 201);
+  assert.equal(
+    d.prepare("SELECT total FROM ecsite_test_orders").get().total,
+    3300,
+  );
+  d.close();
+});

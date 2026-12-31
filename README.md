@@ -1,64 +1,36 @@
-# Astro Starter Kit: Blog
+# tone. / ecsite
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/templates/tree/main/astro-blog-starter-template)
+[ストア](https://ecsite.miyazakitoma.workers.dev/) は Astro・React・Motion・Tailwind CSS 4 と Cloudflare Workers で構成しています。ライトモード、日本円表示のデモです。商品と価格は架空で、実際の決済、配送、在庫確保は行いません。
 
-![Astro Template Preview](https://github.com/withastro/astro/assets/2244813/ff10799f-a816-4703-b967-c78997e8323d)
+## ローカル起動
 
-<!-- dash-content-start -->
+Node.js 24 と npm 11 を使います。
 
-Create a blog with Astro and deploy it on Cloudflare Workers as a [static website](https://developers.cloudflare.com/workers/static-assets/).
-
-Features:
-
-- ✅ Minimal styling (make it your own!)
-- ✅ 100/100 Lighthouse performance
-- ✅ SEO-friendly with canonical URLs and OpenGraph data
-- ✅ Sitemap support
-- ✅ RSS Feed support
-- ✅ Markdown & MDX support
-- ✅ Built-in Observability logging
-
-<!-- dash-content-end -->
-
-## Getting Started
-
-Outside of this repo, you can start a new project with this template using [C3](https://developers.cloudflare.com/pages/get-started/c3/) (the `create-cloudflare` CLI):
-
-```bash
-npm create cloudflare@latest -- --template=cloudflare/templates/astro-blog-starter-template
+```sh
+npm ci
+npm ci --prefix cms
+npm run cms
 ```
 
-A live public deployment of this template is available at [https://astro-blog-starter-template.templates.workers.dev](https://astro-blog-starter-template.templates.workers.dev)
+http://127.0.0.1:3000/admin にアクセスして最初の管理者を作成します。別ターミナルで npm run dev を実行し http://localhost:4321 を開きます。初回は cms/.env に秘密鍵を生成し、ローカルの cms/ecsite.db に商品8点を登録します。ローカルの認証情報と原画像は非公開です。CMS を外部に公開する前に初期管理者を設定してください。
 
-## 🚀 Project Structure
+## 本番ストアと管理画面
 
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
+Cloudflare で公開するのはストアと公開 API です。Payload CMS はローカルで起動します。管理者が商品の内容、画像、分類、承認状態を編集します。ローカルだけで試す場合は以下の設定を省略できます。
 
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
+本番へ反映する場合は cms/.env に次の3項目を追加し、CMS を再起動してください。既存の PAYLOAD_SECRET は維持します。
 
-The `src/content/` directory contains "collections" of related Markdown and MDX documents. Use `getCollection()` to retrieve posts from `src/content/blog/`, and type-check your frontmatter using an optional schema. See [Astro's Content Collections docs](https://docs.astro.build/en/guides/content-collections/) to learn more.
+- CF_ACCOUNT_ID に Cloudflare のアカウント ID
+- CF_D1_ID に wrangler.json の ecsite の database_id
+- CF_D1_TOKEN に対象アカウントの D1 編集権限を持つ API トークン
 
-Any static assets, like images, can be placed in the `public/` directory.
+秘密情報はサーバー環境だけで管理します。設定後は、管理者が商品を保存すると該当 ID を D1 に反映します。画像だけを更新したときも該当商品を再保存してください。「販売中」かつ「承認済み」で表示されます。初期商品以外は画像の登録が必要です。承認状態は商品と画像で共通です。商品削除時には D1 側を非公開にします。D1 とローカルは別の保存先なので、複数の独立した CMS から同一 ID を編集しないでください。CMS の DB と media ディレクトリをバックアップしてください。
 
-## 🧞 Commands
+D1 の ecsite_products に商品、WebP 画像（Base64）、承認状態、確認者、更新時刻を保存します。公開ストアのテスト注文は ecsite_test_orders に保存され、Cloudflare の D1 Studio で確認できます。ローカルのテスト注文は Payload の注文一覧で確認できます。両環境の注文は独立しています。
 
-All commands are run from the root of the project, from a terminal:
+## 検証と再デプロイ
 
-| Command                           | Action                                           |
-| :-------------------------------- | :----------------------------------------------- |
-| `npm install`                     | Installs dependencies                            |
-| `npm run dev`                     | Starts local dev server at `localhost:4321`      |
-| `npm run build`                   | Build your production site to `./dist/`          |
-| `npm run preview`                 | Preview your build locally, before deploying     |
-| `npm run astro ...`               | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help`         | Get help using the Astro CLI                     |
-| `npm run build && npm run deploy` | Deploy your production site to Cloudflare        |
-| `npm wrangler tail`               | View real-time logs for all Workers              |
-
-## 👀 Want to learn more?
-
-Check out [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
-
-## Credit
-
-This theme is based off of the lovely [Bear Blog](https://github.com/HermanMartinus/bearblog/).
+- npm test で公開条件・価格・数量のテストと Astro ビルドを実行します。管理画面の初回起動後に npm test --prefix cms で型検査できます。
+- デプロイ済みの D1 は初期化済みです。別の新規 DB を使う場合のみ wrangler.json のバインディングを変更し、schema.sql を適用してください。初回のデータは管理画面から保存します。
+- Cloudflare へログイン済みの環境で npm run deploy を実行します。デプロイ時に本番 DB のデータを上書きしません。
+- 公開前に販売者情報・返品条件、決済、在庫管理、配送処理、注文の重複防止、送信頻度制限を整備してください。

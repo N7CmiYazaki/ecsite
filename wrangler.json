@@ -1,14 +1,18 @@
 {
-	"name": "ecsite",
-	"compatibility_date": "2025-10-08",
-	"compatibility_flags": ["nodejs_compat"],
-	"main": "./dist/_worker.js/index.js",
-	"assets": {
-		"directory": "./dist",
-		"binding": "ASSETS"
-	},
-	"observability": {
-		"enabled": true
-	},
-	"upload_source_maps": true
+  "name": "ecsite",
+  "main": "worker.js",
+  "compatibility_date": "2025-10-08",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ecsite",
+      "database_id": "a1873b4e-9996-41e1-99ce-c01e941fe879"
+    }
+  ]
 }
