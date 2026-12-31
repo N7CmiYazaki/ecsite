@@ -1,13 +1,14 @@
 import { categoryPath, productPath, metadata, syncHead } from "./metadata.js";
 import Gallery from "./Gallery";
 import { useState, useEffect, useRef } from "react";
-import { motion, MotionConfig } from "motion/react";
+import { AnimatePresence, motion, MotionConfig, useIsPresent } from "motion/react";
 import {
   Play,
   Pause,
   Search,
   Heart,
   ShoppingBag,
+  ArrowLeft,
   ArrowRight,
   ChevronDown,
   ChevronLeft,
@@ -26,6 +27,31 @@ const cms =
   (import.meta.env.DEV ? "http://127.0.0.1:3000" : "");
 const yen = (n) => "¥" + n.toLocaleString("ja-JP");
 const demo = catalog.map((p, i) => ({ ...p, id: i + 1 }));
+const slideMotion = {
+  enter: (direction) => ({ x: direction * 100 + "%" }),
+  center: { x: "0%" },
+  exit: (direction) => ({ x: -direction * 100 + "%" }),
+};
+
+function SlidePanel({ direction, children, ...props }) {
+  const present = useIsPresent();
+  return (
+    <motion.div
+      {...props}
+      inert={!present}
+      aria-hidden={!present}
+      custom={direction}
+      variants={slideMotion}
+      initial="enter"
+      animate="center"
+      exit="exit"
+      transition={{ duration: 0.56, ease: [0.32, 0, 0.16, 1] }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
 function useSaved(key, init) {
   const [value, set] = useState(init),
     [ready, start] = useState(false);
@@ -52,7 +78,7 @@ export default function Shop() {
   const [panel, open] = useState(""),
     [pid, select] = useState(null),
     [sort, sortBy] = useState("おすすめ順"),
-    [slide, setSlide] = useState(0),
+    [[slide, direction], setSlide] = useState([0, 1]),
     [retry, reload] = useState(0),
     [loadError, setLoadError] = useState(false),
     [copied, setCopied] = useState(false),
@@ -154,6 +180,9 @@ export default function Shop() {
   const [reading, setReading] = useState(false);
   const [hovering, setHovering] = useState(false);
   const count = slides.length;
+  function move(offset) {
+    setSlide(([i]) => [(i + offset + count) % count, offset]);
+  }
   const onHome = routed && !pid && !group;
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -173,7 +202,7 @@ export default function Shop() {
     const schedule = () => {
       clearTimeout(timer);
       if (!document.hidden)
-        timer = setTimeout(() => setSlide((i) => (i + 1) % count), 5000);
+        timer = setTimeout(() => move(1), 5000);
     };
     schedule();
     document.addEventListener("visibilitychange", schedule);
@@ -189,12 +218,20 @@ export default function Shop() {
     const entry = slides[index];
     return (
       <button
-        className="featurePreview" data-scene={!entry[4]}
+        className="featurePreview"
         aria-label={(entry[4] ? entry[3] : "日用品") + "の特集を表示"}
-        onClick={() => setSlide(index)}
+        onClick={() => move(offset)}
       >
-        <img src={entry[4] || "/hero.webp"} alt="" />
-        <span>{entry[4] ? entry[3] : "日用品"}<ArrowRight size={16} /></span>
+        <AnimatePresence initial={false} custom={direction}>
+          <SlidePanel key={index} direction={direction} className="previewPanel" data-scene={!entry[4]}>
+            <img src={entry[4] || "/hero.webp"} alt="" />
+            <span>
+              {offset < 0 && <ArrowLeft size={16} />}
+              {entry[4] ? entry[3] : "日用品"}
+              {offset > 0 && <ArrowRight size={16} />}
+            </span>
+          </SlidePanel>
+        </AnimatePresence>
       </button>
     );
   }
@@ -511,57 +548,56 @@ export default function Shop() {
                 className="featureRail"
               >
                 {preview(-1)}
-                <div
-                  className={
-                    "hero rounded-3xl overflow-hidden" +
-                    (banner[4] ? " feature" : "")
-                  }
-                  data-category={banner[3]}
-                >
-                  {routed && (
-                    <img
-                      key={banner[0]}
-                      className={banner[4] ? "featurePic" : "heroScene"}
-                      src={banner[4] || "/hero.webp"}
-                      alt={
-                        banner[4]
-                          ? banner[3] +
-                            "特集　" +
-                            (list.find((p) => p.photo === banner[4])?.name || "")
-                          : "トートバッグ、ヘッドホン、マグカップのある風景"
-                      }
-                      fetchPriority="high"
-                    />
-                  )}
-                  <motion.div
-                    key={slide}
-                    className="copy"
-                    onFocus={() => setReading(true)}
-                    onBlur={() => setReading(false)}
-                    initial={{ opacity: 0.55, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3 }}
-                  >
-                    <small>
-                      <em />
-                      {banner[0]}
-                    </small>
-                    <h1>{banner[1]}</h1>
-                    <p>{banner[2]}</p>
-                    {slide ? (
-                      <a className="pill" href={categoryPath(banner[3])}>
-                        {banner[3]}特集を見る
-                        <ArrowRight size={19} />
-                      </a>
-                    ) : featured ? (
-                      <a className="pill" href={pathFor(featured.id)}>
-                        注目の一品を見る
-                        <ArrowRight size={19} />
-                      </a>
-                    ) : (
-                      <span className="ctaSpace" />
-                    )}
-                  </motion.div>
+                <div className="hero rounded-3xl overflow-hidden">
+                  <AnimatePresence initial={false} custom={direction}>
+                    <SlidePanel
+                      key={slide}
+                      direction={direction}
+                      className={banner[4] ? "heroPanel feature" : "heroPanel"}
+                      data-category={banner[3]}
+                    >
+                      {routed && (
+                        <img
+                          key={banner[0]}
+                          className={banner[4] ? "featurePic" : "heroScene"}
+                          src={banner[4] || "/hero.webp"}
+                          alt={
+                            banner[4]
+                              ? banner[3] +
+                                "特集　" +
+                                (list.find((p) => p.photo === banner[4])?.name || "")
+                              : "トートバッグ、ヘッドホン、マグカップのある風景"
+                          }
+                          fetchPriority="high"
+                        />
+                      )}
+                      <div
+                        className="copy"
+                        onFocus={() => setReading(true)}
+                        onBlur={() => setReading(false)}
+                      >
+                        <small>
+                          <em />
+                          {banner[0]}
+                        </small>
+                        <h1>{banner[1]}</h1>
+                        <p>{banner[2]}</p>
+                        {slide ? (
+                          <a className="pill" href={categoryPath(banner[3])}>
+                            {banner[3]}特集を見る
+                            <ArrowRight size={19} />
+                          </a>
+                        ) : featured ? (
+                          <a className="pill" href={pathFor(featured.id)}>
+                            注目の一品を見る
+                            <ArrowRight size={19} />
+                          </a>
+                        ) : (
+                          <span className="ctaSpace" />
+                        )}
+                      </div>
+                    </SlidePanel>
+                  </AnimatePresence>
                   {slides.length > 1 && (
                     <div className="switch">
                       <button
@@ -576,7 +612,7 @@ export default function Shop() {
                       <button
                         aria-label="前の特集"
                         onClick={() =>
-                          setSlide((slide + slides.length - 1) % slides.length)
+                          move(-1)
                         }
                       >
                         <ChevronLeft size={18} />
@@ -586,7 +622,7 @@ export default function Shop() {
                       </span>
                       <button
                         aria-label="次の特集"
-                        onClick={() => setSlide((slide + 1) % slides.length)}
+                        onClick={() => move(1)}
                       >
                         <ChevronRight size={18} />
                       </button>

@@ -412,7 +412,7 @@ body {
     object-fit: cover;
     transition: transform .35s;
   }
-  .featurePreview[data-scene="true"] img { object-position: 84% center; }
+  .previewPanel[data-scene="true"] img { object-position: 84% center; }
   .featurePreview span {
     position: absolute;
     inset: auto 14px 14px;
@@ -438,17 +438,17 @@ body {
   .hero .pill { margin-top: 4cqw; padding: 12px 18px; gap: 16px; font-size: 13px; }
   .switch { right: 14px; bottom: 12px; gap: 4px; padding: 1px; }
 }
-.hero {
-  transition: background-color .45s;
+.previewPanel,
+.heroPanel {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
-.hero img {
-  animation: revealScene .45s ease-out;
-}
-@keyframes revealScene {
-  from { opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .hero, .hero img { transition: none; animation: none; }
+.heroPanel {
+  display: flex;
+  align-items: center;
+  padding: inherit;
+  background: #ffe4ae;
 }
 .copy {
   position: relative;
