@@ -88,8 +88,8 @@ test("Stripe sandbox verifies prices, payment and webhook, recording only once",
   d.exec(readFileSync("schema.sql", "utf8"));
   d.exec("INSERT INTO ecsite_products(id,name,category,description,price,active,approval,image_webp) VALUES(1,'test','test','test',1650,1,'approved','YWJj')");
   const env = {
-    STRIPE_TEST_KEY: "sk_live_invalid",
-    STRIPE_TEST_WEBHOOK_SECRET: "whsec_mock",
+    STRIPE_KEY: "sk_live_invalid",
+    STRIPE_WEBHOOK_SECRET: "whsec_mock",
     DB: { prepare: sql => ({ bind: (...args) => ({
       all: () => ({ results: d.prepare(sql).all(...args) }),
       run: () => d.prepare(sql).run(...args),
@@ -116,7 +116,7 @@ test("Stripe sandbox verifies prices, payment and webhook, recording only once",
     return Response.json(s);
   });
   assert.equal((await post("checkout", cart)).status, 503);
-  env.STRIPE_TEST_KEY = "sk_test_mock";
+  env.STRIPE_KEY = "sk_test_mock";
   assert.equal((await post("checkout", [{...cart[0], price:1}])).status, 409);
   assert.equal((await post("checkout", cart)).status, 201);
   const confirm = () => post("checkout/confirm", {session:s.id});
@@ -125,7 +125,7 @@ test("Stripe sandbox verifies prices, payment and webhook, recording only once",
   const event = {type:"checkout.session.completed", livemode:false, data:{object:s}};
   const now = Math.floor(Date.now()/1000);
   const { createHmac } = await import("node:crypto");
-  const mac = createHmac("sha256", env.STRIPE_TEST_WEBHOOK_SECRET)
+  const mac = createHmac("sha256", env.STRIPE_WEBHOOK_SECRET)
     .update(now + "." + JSON.stringify(event)).digest("hex");
   const hook = sig => post("stripe/webhook", event, "t=" + now + ",v1=" + sig);
   assert.equal((await hook("0".repeat(64))).status, 400);

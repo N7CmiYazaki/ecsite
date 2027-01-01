@@ -2,14 +2,14 @@ const endpoint = "https://api.stripe.com/v1/checkout/sessions";
 const encoder = new TextEncoder();
 
 export function enabled(env) {
-  return /^sk_test_\w+$/.test(env.STRIPE_TEST_KEY) &&
-    /^whsec_\w+$/.test(env.STRIPE_TEST_WEBHOOK_SECRET);
+  return /^sk_test_\w+$/.test(env.STRIPE_KEY) &&
+    /^whsec_\w+$/.test(env.STRIPE_WEBHOOK_SECRET);
 }
 
 async function stripe(env, path, body) {
   const response = await fetch(endpoint + path, {
     method: body ? "POST" : "GET",
-    headers: { Authorization: "Bearer " + env.STRIPE_TEST_KEY },
+    headers: { Authorization: "Bearer " + env.STRIPE_KEY },
     body,
     redirect: "error",
     signal: AbortSignal.timeout(10000),
@@ -93,7 +93,7 @@ export async function webhook(env, request, json) {
   if (Number(request.headers.get("content-length") || Infinity) > 262144)
     return json({}, 413);
   const raw = await request.text();
-  const key = await crypto.subtle.importKey("raw", encoder.encode(env.STRIPE_TEST_WEBHOOK_SECRET),
+  const key = await crypto.subtle.importKey("raw", encoder.encode(env.STRIPE_WEBHOOK_SECRET),
     { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
   for (const part of parts) {
     if (!/^v1=[a-f0-9]{64}$/.test(part)) continue;
