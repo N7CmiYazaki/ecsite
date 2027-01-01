@@ -9,12 +9,20 @@ export function enabled(env) {
 async function stripe(env, path, body) {
   const response = await fetch(endpoint + path, {
     method: body ? "POST" : "GET",
-    headers: { Authorization: "Bearer " + env.STRIPE_KEY },
+    headers: {
+      Authorization: "Bearer " + env.STRIPE_KEY,
+      ...(body ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
+    },
     body,
-    redirect: "error",
+    redirect: "manual",
     signal: AbortSignal.timeout(10000),
   });
-  if (!response.ok) throw Error("Stripe unavailable");
+  if (!response.ok) {
+    // Never expose Stripe response bodies or credentials to the browser.
+    const reason = [401, 403].includes(response.status) ? "stripe_auth"
+      : response.status === 400 ? "stripe_request" : "stripe_unavailable";
+    throw Object.assign(Error("Stripe unavailable"), { reason });
+  }
   return response.json();
 }
 
@@ -22,7 +30,7 @@ export async function start(env, origin, items, total, json) {
   if (!enabled(env)) return json({}, 503);
   if (total < 50 || total > 99999999) return json({}, 422);
   const body = new URLSearchParams({
-    mode: "payment", currency: "jpy", locale: "ja",
+    mode: "payment", locale: "ja",
     "payment_method_types[0]": "card",
     "adaptive_pricing[enabled]": "false",
     "metadata[store]": "tone-demo-v1",
@@ -47,10 +55,10 @@ export async function start(env, origin, items, total, json) {
     const s = await stripe(env, "", body);
     if (s.livemode !== false || !/^cs_test_\w+$/.test(s.id) ||
         s.amount_total !== total || new URL(s.url).origin !== "https://checkout.stripe.com")
-      throw Error();
+      return json({ error: "stripe_session" }, 502);
     return json({ url: s.url, session: s.id }, 201);
-  } catch {
-    return json({}, 502);
+  } catch (err) {
+    return json({ error: err.reason || "stripe_unavailable" }, 502);
   }
 }
 

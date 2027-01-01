@@ -422,6 +422,19 @@ export default function Shop() {
         );
         return;
       }
+      if (!r.ok && useStripe) {
+        const { error } = await r.json().catch(() => ({}));
+        const messages = {
+          stripe_auth: "Stripe の認証に失敗しました。ストア管理者にご連絡ください。",
+          stripe_request: "Stripe が決済リクエストを受け付けませんでした。",
+          stripe_session: "Stripe の決済内容を確認できませんでした。",
+          stripe_unavailable: "Stripe に接続できません。しばらく待ってから再度お試しください。",
+          409: "商品情報が変わりました。ページを更新して金額をご確認ください。",
+          422: "このカートの内容ではテスト決済を利用できません。",
+        };
+        warn(messages[error] || messages[r.status] || `テスト決済を開始できませんでした（${r.status}）。`);
+        return;
+      }
       if (!r.ok) throw Error();
       const result = await r.json();
       if (useStripe) {

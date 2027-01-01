@@ -107,7 +107,8 @@ test("Stripe sandbox verifies prices, payment and webhook, recording only once",
   const s = { id: "cs_test_mock", amount_total: 3300, livemode: false,
     mode: "payment", status: "complete", currency: "jpy",
     payment_status: "unpaid", url: "https://checkout.stripe.com/c/pay/cs_test_mock" };
-  t.mock.method(globalThis, "fetch", async (url, {body}) => {
+  t.mock.method(globalThis, "fetch", async (url, {body, redirect}) => {
+    assert.equal(redirect, "manual");
     if (body) {
       assert.equal(body.get("line_items[0][price_data][unit_amount]"), "1650");
       s.metadata = Object.fromEntries([...body].filter(([k]) => k.startsWith("metadata["))
