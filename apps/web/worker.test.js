@@ -81,3 +81,57 @@ test("only approved images and products can be read and ordered", async () => {
   assert.doesNotMatch(detail, /<b>/);
   d.close();
 });
+
+test("Stripe sandbox verifies prices, payment and webhook, recording only once", async t => {
+  const d = new DatabaseSync(":memory:");
+  t.after(() => d.close());
+  d.exec(readFileSync("schema.sql", "utf8"));
+  d.exec("INSERT INTO ecsite_products(id,name,category,description,price,active,approval,image_webp) VALUES(1,'test','test','test',1650,1,'approved','YWJj')");
+  const env = {
+    STRIPE_TEST_KEY: "sk_live_invalid",
+    STRIPE_TEST_WEBHOOK_SECRET: "whsec_mock",
+    DB: { prepare: sql => ({ bind: (...args) => ({
+      all: () => ({ results: d.prepare(sql).all(...args) }),
+      run: () => d.prepare(sql).run(...args),
+    }) }) },
+  };
+  const post = (path, data, signature = "") => {
+    const body = JSON.stringify(data);
+    return worker.fetch(new Request("https://example.org/api/" + path, {
+      method: "POST", body,
+      headers: { Origin: "https://example.org", "Content-Type": "application/json",
+        "Content-Length": String(body.length), "Stripe-Signature": signature },
+    }), env);
+  };
+  const cart = [{ id: 1, price: 1650, qty: 2 }];
+  const s = { id: "cs_test_mock", amount_total: 3300, livemode: false,
+    mode: "payment", status: "complete", currency: "jpy",
+    payment_status: "unpaid", url: "https://checkout.stripe.com/c/pay/cs_test_mock" };
+  t.mock.method(globalThis, "fetch", async (url, {body}) => {
+    if (body) {
+      assert.equal(body.get("line_items[0][price_data][unit_amount]"), "1650");
+      s.metadata = Object.fromEntries([...body].filter(([k]) => k.startsWith("metadata["))
+        .map(([k,v]) => [k.slice(9,-1),v]));
+    }
+    return Response.json(s);
+  });
+  assert.equal((await post("checkout", cart)).status, 503);
+  env.STRIPE_TEST_KEY = "sk_test_mock";
+  assert.equal((await post("checkout", [{...cart[0], price:1}])).status, 409);
+  assert.equal((await post("checkout", cart)).status, 201);
+  const confirm = () => post("checkout/confirm", {session:s.id});
+  assert.equal((await confirm()).status, 409);
+  s.payment_status = "paid";
+  const event = {type:"checkout.session.completed", livemode:false, data:{object:s}};
+  const now = Math.floor(Date.now()/1000);
+  const { createHmac } = await import("node:crypto");
+  const mac = createHmac("sha256", env.STRIPE_TEST_WEBHOOK_SECRET)
+    .update(now + "." + JSON.stringify(event)).digest("hex");
+  const hook = sig => post("stripe/webhook", event, "t=" + now + ",v1=" + sig);
+  assert.equal((await hook("0".repeat(64))).status, 400);
+  assert.equal(d.prepare("SELECT count(*) n FROM ecsite_test_orders").get().n, 0);
+  assert.equal((await hook(mac)).status, 200);
+  assert.equal((await confirm()).status, 200);
+  assert.equal((await hook(mac)).status, 200);
+  assert.deepEqual(d.prepare("SELECT total FROM ecsite_test_orders").all().map(r => r.total), [3300]);
+});

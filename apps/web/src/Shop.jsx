@@ -85,6 +85,7 @@ export default function Shop() {
     [copied, setCopied] = useState(false),
     [cat, filter] = useState("すべて"),
     [query, search] = useState("");
+  const [stripeTest, setStripeTest] = useState(false);
   const [pending, wait] = useState(false),
     [error, warn] = useState(""),
     [order, finish] = useState("");
@@ -253,6 +254,7 @@ export default function Shop() {
         );
         if (!r.ok) throw Error();
         const data = await r.json();
+        setStripeTest(data.stripeTest === true);
         preview = !!data.preview;
         all.push(
           ...data.docs.map((p) => ({
@@ -372,11 +374,42 @@ export default function Shop() {
         ?.scrollIntoView({ block: "start", behavior: "instant" }),
     );
   }
-  async function send() {
+  async function checkPayment() {
+    open("決済結果の確認");
     wait(true);
     warn("");
     try {
-      const r = await fetch(cms + "/api/test-order", {
+      const saved = JSON.parse(sessionStorage.getItem("tone-checkout"));
+      const r = await fetch(cms + "/api/checkout/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session: saved.session }),
+      });
+      if (!r.ok) throw Error();
+      finish((await r.json()).id);
+      save(current => JSON.stringify(current) === saved.cart ? {} : current);
+      sessionStorage.removeItem("tone-checkout");
+      open("注文完了");
+    } catch {
+      warn("テスト決済の結果を確認できませんでした。再注文せず、しばらく待ってから再確認してください。");
+    } finally {
+      wait(false);
+    }
+  }
+  useEffect(() => {
+    const result = new URLSearchParams(location.search).get("checkout");
+    if (!["success", "cancel"].includes(result)) return;
+    history.replaceState({}, "", "/");
+    if (result === "cancel") {
+      open("カート");
+      warn("テスト決済を中止しました。カートの内容は保持されています。");
+    } else checkPayment();
+  }, []);
+  async function send(useStripe = false) {
+    wait(true);
+    warn("");
+    try {
+      const r = await fetch(cms + (useStripe ? "/api/checkout" : "/api/test-order"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
@@ -390,12 +423,21 @@ export default function Shop() {
         return;
       }
       if (!r.ok) throw Error();
-      finish((await r.json()).id);
+      const result = await r.json();
+      if (useStripe) {
+        if (new URL(result.url).origin !== "https://checkout.stripe.com") throw Error();
+        sessionStorage.setItem("tone-checkout", JSON.stringify({
+          session: result.session, cart: JSON.stringify(cart),
+        }));
+        location.assign(result.url);
+        return;
+      }
+      finish(result.id);
       save({});
       open("注文完了");
     } catch {
       warn(
-        "注文を送信できませんでした。管理画面で受付状況を確認し、再読み込みしてください。",
+        "手続きを開始できませんでした。ページを更新して商品と金額をご確認ください。",
       );
     } finally {
       wait(false);
@@ -903,12 +945,15 @@ export default function Shop() {
                     </button>
                   ) : (
                     <>
+                      {stripeTest && (
+                        <p>Stripe に商品明細を送信します。次の画面の金額はデモ用です。架空のメールアドレスとテスト用カードのみを入力してください。</p>
+                      )}
                       <button
                         className="dark"
                         disabled={pending}
-                        onClick={send}
+                        onClick={() => send(stripeTest)}
                       >
-                        {pending ? "送信中…" : "テスト注文を確定"}
+                        {pending ? "送信中…" : stripeTest ? "Stripe でテスト決済へ" : "テスト注文を確定"}
                       </button>
                       <button
                         className="line"
@@ -923,6 +968,12 @@ export default function Shop() {
               ) : (
                 <p>カートは空です。</p>
               ))}
+            {panel === "決済結果の確認" && (
+              pending ? <p role="status">テスト決済を確認しています…</p> :
+              <><p role="alert">{error}</p>
+                <button className="dark" onClick={checkPayment}>再確認する</button>
+              </>
+            )}
             {panel === "注文完了" && (
               <p>
                 テスト注文 #{order} を受け付けました。請求・発送はありません。

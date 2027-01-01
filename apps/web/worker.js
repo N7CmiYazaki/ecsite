@@ -1,3 +1,4 @@
+import { enabled, start, confirm, webhook } from "./checkout.js";
 import { page as servePage } from "./pages.js";
 import catalog from "./catalog.json" with { type: "json" };
 const publicRows = "active=1 AND approval='approved'";
@@ -38,6 +39,7 @@ export default {
         .bind((page - 1) * 100)
         .all();
       return json({
+        stripeTest: enabled(env),
         docs: results.slice(0, 100),
         nextPage: results.length > 100 ? page + 1 : null,
       });
@@ -68,7 +70,9 @@ export default {
           },
         );
     }
-    if (db && path === "/api/test-order" && request.method === "POST") {
+    if (db && path === "/api/stripe/webhook" && request.method === "POST")
+      return webhook(env, request, json);
+    if (db && ["/api/test-order", "/api/checkout", "/api/checkout/confirm"].includes(path) && request.method === "POST") {
       if (
         request.headers.get("origin") !== url.origin ||
         !request.headers.get("content-type")?.startsWith("application/json")
@@ -90,6 +94,7 @@ export default {
       if (Number(request.headers.get("content-length") || Infinity) > 4096)
         return json({}, 413);
       const rows = await request.json().catch(() => null);
+      if (path === "/api/checkout/confirm") return confirm(env, rows?.session, json);
       if (
         !Array.isArray(rows) ||
         !rows.length ||
@@ -123,6 +128,7 @@ export default {
         item.qty = row.qty;
         total += item.price * item.qty;
       }
+      if (path === "/api/checkout") return start(env, url.origin, results, total, json);
       const id = crypto.randomUUID();
       await db
         .prepare("INSERT INTO ecsite_test_orders(id,items,total) VALUES(?,?,?)")
