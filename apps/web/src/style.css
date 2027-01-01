@@ -1080,3 +1080,17 @@ footer a:not(.logo):hover, .orderPolicies a {
   margin: 20px 0;
   font-size: 13px;
 }
+
+dialog.paymentPanel {
+  width: min(1100px, 100%);
+  background: white;
+  overscroll-behavior: contain;
+}
+.paymentPanel .inside { padding: clamp(12px, 3vw, 32px); }
+.paymentPanel .sandboxNote {
+  background: #f5f5f7;
+  border-radius: 12px;
+  font-size: 14px;
+  padding: 12px 16px;
+  line-height: 1.65;
+}

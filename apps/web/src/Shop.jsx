@@ -1,3 +1,4 @@
+import EmbeddedCheckout from "./EmbeddedCheckout";
 import { conditions, policies } from "./policies.js";
 import { categoryPath, productPath, metadata, syncHead } from "./metadata.js";
 import Gallery from "./Gallery";
@@ -85,6 +86,8 @@ export default function Shop() {
     [copied, setCopied] = useState(false),
     [cat, filter] = useState("すべて"),
     [query, search] = useState("");
+  const [embedded, setEmbedded] = useState(false);
+  const [payment, setPayment] = useState(null);
   const [stripeTest, setStripeTest] = useState(false);
   const [pending, wait] = useState(false),
     [error, warn] = useState(""),
@@ -254,6 +257,7 @@ export default function Shop() {
         );
         if (!r.ok) throw Error();
         const data = await r.json();
+        setEmbedded(data.embedded === true);
         setStripeTest(data.stripeTest === true);
         preview = !!data.preview;
         all.push(
@@ -277,6 +281,7 @@ export default function Shop() {
     });
   }, [retry]);
   useEffect(() => {
+    if (panel !== "テスト決済") setPayment(null);
     let d = dialog.current;
     if (panel) {
       d.showModal();
@@ -409,7 +414,7 @@ export default function Shop() {
     wait(true);
     warn("");
     try {
-      const r = await fetch(cms + (useStripe ? "/api/checkout" : "/api/test-order"), {
+      const r = await fetch(cms + (useStripe ? (embedded ? "/api/checkout?ui=embedded" : "/api/checkout") : "/api/test-order"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
@@ -438,11 +443,14 @@ export default function Shop() {
       if (!r.ok) throw Error();
       const result = await r.json();
       if (useStripe) {
-        if (new URL(result.url).origin !== "https://checkout.stripe.com") throw Error();
+        if (!embedded && new URL(result.url).origin !== "https://checkout.stripe.com") throw Error();
         sessionStorage.setItem("tone-checkout", JSON.stringify({
           session: result.session, cart: JSON.stringify(cart),
         }));
-        location.assign(result.url);
+        if (embedded) {
+          setPayment(result);
+          open("テスト決済");
+        } else location.assign(result.url);
         return;
       }
       finish(result.id);
@@ -764,7 +772,7 @@ export default function Shop() {
         </div>
       </footer>
       <dialog
-        className={panel === "画像を拡大" ? "lightbox" : "sm:rounded-l-3xl"}
+        className={panel === "テスト決済" ? "paymentPanel" : panel === "画像を拡大" ? "lightbox" : "sm:rounded-l-3xl"}
         ref={dialog}
         aria-label={panel}
         onCancel={(e) => {
@@ -966,7 +974,7 @@ export default function Shop() {
                         disabled={pending}
                         onClick={() => send(stripeTest)}
                       >
-                        {pending ? "送信中…" : stripeTest ? "Stripe でテスト決済へ" : "テスト注文を確定"}
+                        {pending ? "送信中…" : embedded ? "テスト決済フォームを開く" : stripeTest ? "Stripe でテスト決済へ" : "テスト注文を確定"}
                       </button>
                       <button
                         className="line"
@@ -981,6 +989,10 @@ export default function Shop() {
               ) : (
                 <p>カートは空です。</p>
               ))}
+            {panel === "テスト決済" && payment && (
+              <EmbeddedCheckout session={payment} onComplete={checkPayment}
+                onBack={() => open("注文内容の確認")} />
+            )}
             {panel === "決済結果の確認" && (
               pending ? <p role="status">テスト決済を確認しています…</p> :
               <><p role="alert">{error}</p>

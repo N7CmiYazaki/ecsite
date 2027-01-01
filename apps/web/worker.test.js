@@ -138,3 +138,25 @@ test("Stripe sandbox verifies prices, payment and webhook, recording only once",
   assert.equal((await hook(mac)).status, 200);
   assert.deepEqual(d.prepare("SELECT total FROM ecsite_test_orders").all().map(r => r.total), [3300]);
 });
+
+test("embedded checkout requires a sandbox public key and skips redirects", async t => {
+  const { start } = await import("./checkout.js");
+  const env = { STRIPE_KEY: "sk_test_mock", STRIPE_WEBHOOK_SECRET: "whsec_mock",
+    STRIPE_PUBLISHABLE_KEY: "pk_live_invalid" };
+  const run = () => start(env, "https://example.org", [{id:1,price:100,name:"test",qty:1}],
+    100, (data,status) => Response.json(data,{status}), true);
+  assert.equal((await run()).status, 503);
+  env.STRIPE_PUBLISHABLE_KEY = "pk_test_mock";
+  t.mock.method(globalThis, "fetch", async (_, opts) => {
+    const params = new URLSearchParams(opts.body);
+    assert.equal(params.get("ui_mode"), "embedded");
+    assert.equal(params.get("redirect_on_completion"), "never");
+    for (const key of ["success_url","return_url","cancel_url"]) assert(!params.has(key));
+    return Response.json({id:"cs_test_demo",livemode:false,amount_total:100,
+      client_secret:"cs_test_demo_secret_sample",url:null});
+  });
+  const result = await run();
+  assert.equal(result.status,201);
+  assert.deepEqual(await result.json(), {session:"cs_test_demo",clientSecret:"cs_test_demo_secret_sample",
+    publishableKey:"pk_test_mock"});
+});

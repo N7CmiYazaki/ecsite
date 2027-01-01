@@ -1,4 +1,4 @@
-import { enabled, start, confirm, webhook } from "./checkout.js";
+import { canEmbed, enabled, start, confirm, webhook } from "./checkout.js";
 import { page as servePage } from "./pages.js";
 import catalog from "./catalog.json" with { type: "json" };
 const publicRows = "active=1 AND approval='approved'";
@@ -40,6 +40,7 @@ export default {
         .all();
       return json({
         stripeTest: enabled(env),
+        embedded: canEmbed(env),
         docs: results.slice(0, 100),
         nextPage: results.length > 100 ? page + 1 : null,
       });
@@ -128,7 +129,7 @@ export default {
         item.qty = row.qty;
         total += item.price * item.qty;
       }
-      if (path === "/api/checkout") return start(env, url.origin, results, total, json);
+      if (path === "/api/checkout") return start(env, url.origin, results, total, json, url.searchParams.get("ui") === "embedded");
       const id = crypto.randomUUID();
       await db
         .prepare("INSERT INTO ecsite_test_orders(id,items,total) VALUES(?,?,?)")

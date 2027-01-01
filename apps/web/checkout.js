@@ -27,7 +27,12 @@ async function stripe(env, path, body) {
   return response.json();
 }
 
-export async function start(env, origin, items, total, json) {
+export function canEmbed(env) {
+  return enabled(env) && /^pk_test_\w+$/.test(env.STRIPE_PUBLISHABLE_KEY);
+}
+
+export async function start(env, origin, items, total, json, embedded = false) {
+  if (embedded && !canEmbed(env)) return json({}, 503);
   if (!enabled(env)) return json({}, 503);
   if (total < 50 || total > 99999999) return json({}, 422);
   const body = new URLSearchParams({
@@ -38,8 +43,13 @@ export async function start(env, origin, items, total, json) {
     "metadata[order]": crypto.randomUUID(),
     "metadata[count]": String(items.length),
     "custom_text[submit][message]": "デモ専用です。テストデータのみ入力してください。実際の請求や発送はありません。",
+    ...(embedded ? {
+      ui_mode: "embedded",
+      redirect_on_completion: "never",
+    } : {
     success_url: origin + "/?checkout=success",
     cancel_url: origin + "/?checkout=cancel",
+    }),
   });
   for (const [i, item] of items.entries()) {
     const key = "line_items[" + i + "]";
@@ -55,8 +65,13 @@ export async function start(env, origin, items, total, json) {
   try {
     const s = await stripe(env, "", body);
     if (s.livemode !== false || !/^cs_test_\w+$/.test(s.id) ||
-        s.amount_total !== total || new URL(s.url).origin !== "https://checkout.stripe.com")
+        s.amount_total !== total || (embedded
+          ? !s.client_secret?.startsWith(s.id + "_secret_")
+          : new URL(s.url).origin !== "https://checkout.stripe.com"))
       return json({ error: "stripe_session" }, 502);
+    if (embedded) return json({
+      session: s.id, clientSecret: s.client_secret, publishableKey: env.STRIPE_PUBLISHABLE_KEY,
+    }, 201);
     return json({ url: s.url, session: s.id }, 201);
   } catch (err) {
     return json({ error: err.reason || "stripe_unavailable" }, 502);
