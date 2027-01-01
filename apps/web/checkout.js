@@ -11,9 +11,10 @@ async function stripe(env, path, body) {
     method: body ? "POST" : "GET",
     headers: {
       Authorization: "Bearer " + env.STRIPE_KEY,
+      "Stripe-Version": "2025-03-31.basil",
       ...(body ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
     },
-    body,
+    body: body?.toString(),
     redirect: "manual",
     signal: AbortSignal.timeout(10000),
   });
