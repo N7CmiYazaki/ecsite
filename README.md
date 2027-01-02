@@ -6,8 +6,12 @@
 
 | ディレクトリ | Worker | 役割 |
 |---|---|---|
-| apps/web | ecsite | Astro、React、Motion、Tailwind CSS 4。公開商品、商品画像、カート、テスト注文 |
+| apps/web | ecsite | Astro、React、Motion、Tailwind CSS 4。商品カタログ、検索、お気に入り |
 | apps/cms | ecsite-cms | Cloudflare Access、React 管理画面、Payload 3 Local API、D1 アダプター |
+
+## 公開状態
+
+現在は販売準備中の商品カタログです。管理画面の「販売中」は掲載の切り替えにのみ使われます。金額は税込の参考価格です。新しいテスト注文・決済・Webhook の受付を停止しています。以前の注文記録は残ります。販売条件は未定です。
 
 ## 管理者の操作
 
@@ -25,7 +29,7 @@ Node.js 24、npm 11 を使用します。ルートで npm run setup を実行し
 | npm run dev | ストア開発サーバー（localhost:4321） |
 | npm run cms | 従来の Next.js 版 Payload 標準管理画面（127.0.0.1:3000/admin） |
 | npm run build | ストアと公開管理 Worker のビルド |
-| npm test | ストアの公開制御とテスト注文の検証、ビルド、Miniflare での管理 API 統合テスト |
+| npm test | 商品の公開制御と注文停止の検証、ビルド、Miniflare での管理 API 統合テスト |
 | npm run deploy:web | ストアのみを再デプロイ |
 | npm run deploy:cms | 管理画面のみを再デプロイ |
 

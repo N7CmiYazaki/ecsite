@@ -12,12 +12,12 @@ export function metadata(origin, product, category, cover) {
   const title =
     product?.name || category
       ? (product?.name || category) + " | tone."
-      : "tone. | オンラインストア";
+      : "tone. | 商品カタログ";
   const description = product
     ? product.description.slice(0, 160)
     : category
-      ? category + "の商品一覧。tone. のデモストアで商品を比較できます。"
-      : "日用品、ファッション、インテリア、家電を扱う、tone. のオンラインストア。";
+      ? category + "の商品一覧。tone. の商品カタログで商品を比較できます。"
+      : "日用品、ファッション、インテリア、家電を扱う、tone. の商品カタログ。";
   const image = new URL(product?.photo || cover || "/hero.webp", home).href;
   const links = [["ホーム", home]];
   if (group) links.push([group, groupURL]);
@@ -44,13 +44,6 @@ export function metadata(origin, product, category, cover) {
       image: Array.from({ length: product.imageCount || 1 }, (_, i) =>
         i ? image + "/" + i : image,
       ),
-      offers: {
-        "@type": "Offer",
-        price: product.price,
-        priceCurrency: "JPY",
-        url,
-        description: "デモ展示のみ・購入不可",
-      },
     });
   else
     schema.push({

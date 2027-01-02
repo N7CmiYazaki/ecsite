@@ -1,5 +1,4 @@
-import EmbeddedCheckout from "./EmbeddedCheckout";
-import { conditions, policies } from "./policies.js";
+import { policies } from "./policies.js";
 import { categoryPath, productPath, metadata, syncHead } from "./metadata.js";
 import Gallery from "./Gallery";
 import { useState, useEffect, useRef } from "react";
@@ -9,7 +8,6 @@ import {
   Pause,
   Search,
   Heart,
-  ShoppingBag,
   ArrowLeft,
   ArrowRight,
   ChevronDown,
@@ -17,8 +15,6 @@ import {
   ChevronRight,
   ArrowUpDown,
   Link2,
-  Plus,
-  Minus,
   X,
   Menu,
   Check,
@@ -59,7 +55,8 @@ function useSaved(key, init) {
     [ready, start] = useState(false);
   useEffect(() => {
     try {
-      set(JSON.parse(localStorage.getItem(key)) ?? init);
+      const saved = JSON.parse(localStorage.getItem(key));
+      if (Array.isArray(saved)) set(saved.filter(Number.isSafeInteger));
     } catch {}
     start(true);
   }, []);
@@ -72,11 +69,9 @@ function useSaved(key, init) {
   return [value, set];
 }
 export default function Shop() {
-  const [loaded, update] = useState(import.meta.env.DEV ? demo : null),
-    [live, connect] = useState(false);
+  const [loaded, update] = useState(import.meta.env.DEV ? demo : null);
   const list = loaded || [];
-  const [cart, save] = useSaved("tone-cart", {}),
-    [likes, like] = useSaved("tone-likes", []);
+  const [likes, like] = useSaved("tone-likes", []);
   const [panel, open] = useState(""),
     [pid, select] = useState(null),
     [sort, sortBy] = useState("おすすめ順"),
@@ -86,12 +81,6 @@ export default function Shop() {
     [copied, setCopied] = useState(false),
     [cat, filter] = useState("すべて"),
     [query, search] = useState("");
-  const [embedded, setEmbedded] = useState(false);
-  const [payment, setPayment] = useState(null);
-  const [stripeTest, setStripeTest] = useState(false);
-  const [pending, wait] = useState(false),
-    [error, warn] = useState(""),
-    [order, finish] = useState("");
   const [photoIndex, setPhotoIndex] = useState(0);
   useEffect(() => setPhotoIndex(0), [pid]);
   const dialog = useRef(null);
@@ -243,12 +232,11 @@ export default function Shop() {
   const featured = list.find((p) => p.category === "バッグ") || list[0];
   const info = {
     "配送・返品":
-      "テスト注文のため、商品の発送や送料の請求はありません。実際の返品手続きも発生しません。",
+      "現在は商品のご紹介のみで、ご注文やご予約は受け付けていません。送料・お届け時期・返品条件は未定です。",
   };
   useEffect(() => {
     if (location.protocol === "file:" || import.meta.env.PUBLIC_OFFLINE) return;
     (async () => {
-      let preview = false;
       let page = 1,
         all = [];
       do {
@@ -257,9 +245,6 @@ export default function Shop() {
         );
         if (!r.ok) throw Error();
         const data = await r.json();
-        setEmbedded(data.embedded === true);
-        setStripeTest(data.stripeTest === true);
-        preview = !!data.preview;
         all.push(
           ...data.docs.map((p) => ({
             ...p,
@@ -271,17 +256,14 @@ export default function Shop() {
         page = data.nextPage;
       } while (page);
       update(all);
-      connect(!preview);
     })().catch(() => {
       if (!import.meta.env.DEV || import.meta.env.PUBLIC_CMS_URL) {
         setLoadError(true);
         update([]);
-        warn("商品情報を取得できませんでした");
       }
     });
   }, [retry]);
   useEffect(() => {
-    if (panel !== "テスト決済") setPayment(null);
     let d = dialog.current;
     if (panel) {
       d.showModal();
@@ -289,17 +271,11 @@ export default function Shop() {
       d.querySelector("input")?.focus();
     } else d.close();
   }, [panel]);
-  const rows = list.filter((p) => cart[p.id]),
-    total = rows.reduce((n, p) => n + p.price * cart[p.id], 0);
   const categories = ["すべて", ...new Set(list.map((p) => p.category))];
   const visible = list.filter((p) => cat === "すべて" || cat === p.category);
   if (sort === "価格の安い順") visible.sort((a, b) => a.price - b.price);
   if (sort === "価格の高い順") visible.sort((a, b) => b.price - a.price);
   if (sort === "新着順") visible.sort((a, b) => b.id - a.id);
-  function add(p) {
-    change(p.id, (cart[p.id] || 0) + 1);
-    open("カート");
-  }
   function grid(products) {
     return (
       <div className="grid grid-cols-2 min-[801px]:grid-cols-4 gap-x-4 gap-y-8 lg:gap-x-6">
@@ -324,26 +300,14 @@ export default function Shop() {
               <span className="kind">{p.category}</span>
               <strong>{p.name}</strong>
               <span className="price">
-                {yen(p.price)} <span>税込</span>
+                <span>参考価格 </span>{yen(p.price)} <span>税込</span>
               </span>
             </a>
             {favorite(p)}
-            <button
-              className="add"
-              disabled={cart[p.id] >= 10}
-              onClick={() => add(p)}
-            >
-              <ShoppingBag size={16} />
-              {cart[p.id] >= 10 ? "上限の10点です" : "カートに追加"}
-            </button>
           </article>
         ))}
       </div>
     );
-  }
-  function change(id, n) {
-    save({ ...cart, [id]: Math.min(10, Math.max(0, n)) });
-    warn("");
   }
   function details(p) {
     history.pushState({ fromStore: true }, "", pathFor(p.id));
@@ -353,6 +317,9 @@ export default function Shop() {
     setCopied(false);
     window.scrollTo(0, 0);
   }
+  function toggleLike(id) {
+    like(current => current.includes(id) ? current.filter(n => n !== id) : [...current, id]);
+  }
   function favorite(p) {
     const liked = likes.includes(p.id);
     return (
@@ -360,9 +327,7 @@ export default function Shop() {
         className="heart shadow-sm"
         aria-label={p.name + " お気に入り"}
         aria-pressed={liked}
-        onClick={() =>
-          like(liked ? likes.filter((id) => id !== p.id) : [...likes, p.id])
-        }
+        onClick={() => toggleLike(p.id)}
       >
         <Heart size={19} fill={liked ? "currentColor" : "none"} />
       </button>
@@ -379,91 +344,6 @@ export default function Shop() {
         ?.scrollIntoView({ block: "start", behavior: "instant" }),
     );
   }
-  async function checkPayment() {
-    open("決済結果の確認");
-    wait(true);
-    warn("");
-    try {
-      const saved = JSON.parse(sessionStorage.getItem("tone-checkout"));
-      const r = await fetch(cms + "/api/checkout/confirm", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session: saved.session }),
-      });
-      if (!r.ok) throw Error();
-      finish((await r.json()).id);
-      save(current => JSON.stringify(current) === saved.cart ? {} : current);
-      sessionStorage.removeItem("tone-checkout");
-      open("注文完了");
-    } catch {
-      warn("テスト決済の結果を確認できませんでした。再注文せず、しばらく待ってから再確認してください。");
-    } finally {
-      wait(false);
-    }
-  }
-  useEffect(() => {
-    const result = new URLSearchParams(location.search).get("checkout");
-    if (!["success", "cancel"].includes(result)) return;
-    history.replaceState({}, "", "/");
-    if (result === "cancel") {
-      open("カート");
-      warn("テスト決済を中止しました。カートの内容は保持されています。");
-    } else checkPayment();
-  }, []);
-  async function send(useStripe = false) {
-    wait(true);
-    warn("");
-    try {
-      const r = await fetch(cms + (useStripe ? (embedded ? "/api/checkout?ui=embedded" : "/api/checkout") : "/api/test-order"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          rows.map((p) => ({ id: p.id, price: p.price, qty: cart[p.id] })),
-        ),
-      });
-      if (r.status === 429) {
-        warn(
-          "注文の送信回数が上限に達しました。1分ほど待ってから再度お試しください。",
-        );
-        return;
-      }
-      if (!r.ok && useStripe) {
-        const { error } = await r.json().catch(() => ({}));
-        const messages = {
-          stripe_auth: "Stripe の認証に失敗しました。ストア管理者にご連絡ください。",
-          stripe_request: "Stripe が決済リクエストを受け付けませんでした。",
-          stripe_session: "Stripe の決済内容を確認できませんでした。",
-          stripe_unavailable: "Stripe に接続できません。しばらく待ってから再度お試しください。",
-          409: "商品情報が変わりました。ページを更新して金額をご確認ください。",
-          422: "このカートの内容ではテスト決済を利用できません。",
-        };
-        warn(messages[error] || messages[r.status] || `テスト決済を開始できませんでした（${r.status}）。`);
-        return;
-      }
-      if (!r.ok) throw Error();
-      const result = await r.json();
-      if (useStripe) {
-        if (!embedded && new URL(result.url).origin !== "https://checkout.stripe.com") throw Error();
-        sessionStorage.setItem("tone-checkout", JSON.stringify({
-          session: result.session, cart: JSON.stringify(cart),
-        }));
-        if (embedded) {
-          setPayment(result);
-          open("テスト決済");
-        } else location.assign(result.url);
-        return;
-      }
-      finish(result.id);
-      save({});
-      open("注文完了");
-    } catch {
-      warn(
-        "手続きを開始できませんでした。ページを更新して商品と金額をご確認ください。",
-      );
-    } finally {
-      wait(false);
-    }
-  }
   const matches =
     panel === "お気に入り"
       ? list.filter((p) => likes.includes(p.id))
@@ -474,6 +354,9 @@ export default function Shop() {
         );
   return (
     <MotionConfig reducedMotion="user">
+      <div className="catalogNotice">
+        <strong>販売準備中</strong><span>現在は商品をご覧いただけます。ご注文・ご予約は受け付けていません。</span>
+      </div>
       <header>
         <button
           className="mobile"
@@ -500,10 +383,6 @@ export default function Shop() {
             <Heart />
             {likes.length > 0 && <i />}
           </button>
-          <button aria-label="カート" onClick={() => open("カート")}>
-            <ShoppingBag />
-            <b>{rows.reduce((n, p) => n + cart[p.id], 0)}</b>
-          </button>
         </aside>
       </header>
       <main>
@@ -515,7 +394,6 @@ export default function Shop() {
               onClick={() => {
                 update(null);
                 setLoadError(false);
-                warn("");
                 reload(retry + 1);
               }}
             >
@@ -544,16 +422,13 @@ export default function Shop() {
                 <div className="summary">
                   <h1>{item.name}</h1>
                   <div className="price">
-                    {yen(item.price)} <span>税込</span>
+                    <span>参考価格 </span>{yen(item.price)} <span>税込</span>
                   </div>
                   <p>{item.description}</p>
-                  <button
-                    className="dark"
-                    disabled={cart[item.id] >= 10}
-                    onClick={() => add(item)}
-                  >
-                    <ShoppingBag size={20} />
-                    {cart[item.id] >= 10 ? "上限の10点です" : "カートに追加"}
+                  <button className="dark" aria-pressed={likes.includes(item.id)}
+                    onClick={() => toggleLike(item.id)}>
+                    <Heart size={19} fill={likes.includes(item.id) ? "currentColor" : "none"} />
+                    {likes.includes(item.id) ? "お気に入りに保存済み" : "お気に入りに追加"}
                   </button>
                   <button
                     className="share"
@@ -578,7 +453,7 @@ export default function Shop() {
                     <ChevronRight size={16} />
                   </a>
                   <p className="hint">
-                    デモストアのため、請求・発送はありません。
+                    販売準備中です。掲載内容・価格は変更になる場合があります。
                   </p>
                 </div>
               </div>
@@ -742,7 +617,7 @@ export default function Shop() {
               ) : visible.length ? (
                 grid(visible)
               ) : (
-                <p>販売中の商品はありません。</p>
+                <p>現在、公開中の商品はありません。</p>
               )}
             </section>
           </>
@@ -753,10 +628,10 @@ export default function Shop() {
           <a className="logo" href="/">
             tone<span>.</span>
           </a>
-          <p>デモストア ・ 請求、発送はありません</p>
+          <p>商品カタログ ・ 販売準備中</p>
         </div>
         <div>
-          <h3>ショッピングガイド</h3>
+          <h3>ご案内</h3>
           {["ご利用ガイド", "配送・返品"].map((x) => (
             <button key={x} onClick={() => open(x)}>
               {x}
@@ -772,15 +647,15 @@ export default function Shop() {
         </div>
       </footer>
       <dialog
-        className={panel === "テスト決済" ? "paymentPanel" : panel === "画像を拡大" ? "lightbox" : "sm:rounded-l-3xl"}
+        className={panel === "画像を拡大" ? "lightbox" : "sm:rounded-l-3xl"}
         ref={dialog}
         aria-label={panel}
         onCancel={(e) => {
           e.preventDefault();
-          if (!pending) open("");
+          open("");
         }}
         onClick={(e) => {
-          if (e.target === dialog.current && !pending) open("");
+          if (e.target === dialog.current) open("");
         }}
       >
         {panel && (
@@ -794,7 +669,6 @@ export default function Shop() {
               <h3>{panel}</h3>
               <button
                 aria-label="閉じる"
-                disabled={pending}
                 onClick={() => open("")}
               >
                 <X />
@@ -834,13 +708,13 @@ export default function Shop() {
                 <img src="/hero.webp" alt="" />
                 <p>
                   tone.
-                  は、毎日の暮らしに役立つものを集めたオンラインストアです。バッグや食器、インテリア、家電など、カテゴリーを横断してお気に入りを探せます。
+                  は、毎日の暮らしに役立つものを集めた商品カタログです。バッグや食器、インテリア、家電など、カテゴリーを横断してお気に入りを探せます。
                 </p>
               </>
             )}
             {panel === "ご利用ガイド" && (
               <p>
-                このストアはデモです。表示価格は税込です。各商品は最大10点までカートに入れられます。テスト注文では代金の請求、発送は行われません。お気に入りとカートはこのブラウザに保存されます。
+                写真や商品名を選ぶと詳細が開きます。気になる商品はハートを押して、このブラウザのお気に入りに保存できます。掲載価格は税込の参考価格です。販売開始日は未定です。
               </p>
             )}
             {panel === "商品検索" && (
@@ -865,7 +739,7 @@ export default function Shop() {
                       src={p.photo}
                       alt=""
                     />
-                    {p.name}　{yen(p.price)}
+                    {p.name}　参考価格 {yen(p.price)}
                     <ArrowRight />
                   </button>
                 ))
@@ -890,119 +764,6 @@ export default function Shop() {
                 index={photoIndex}
                 setIndex={setPhotoIndex}
               />
-            )}
-            {["カート", "注文内容の確認"].includes(panel) &&
-              (rows.length ? (
-                <>
-                  {rows.map((p) => (
-                    <div className="line" key={p.id}>
-                      <img
-                        className="rounded-2xl"
-                        loading="lazy"
-                        src={p.photo}
-                        alt=""
-                      />
-                      <div>
-                        {p.name}
-                        <div className="qty">
-                          {panel === "カート" && (
-                            <button
-                              aria-label="減らす"
-                              onClick={() => change(p.id, cart[p.id] - 1)}
-                            >
-                              <Minus size={16} />
-                            </button>
-                          )}
-                          {cart[p.id]}{panel === "注文内容の確認" && "点"}
-                          {panel === "カート" && (
-                            <button
-                              aria-label="増やす"
-                              disabled={cart[p.id] >= 10}
-                              onClick={() => change(p.id, cart[p.id] + 1)}
-                            >
-                              <Plus size={16} />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      {yen(p.price * cart[p.id])}
-                    </div>
-                  ))}
-                  <div className="line">
-                    送料<span>発送なし（デモ）</span>
-                  </div>
-                  <div className="line">
-                    参考合計（税込）<strong>{yen(total)}</strong>
-                  </div>
-                  <p>
-                    {live
-                      ? "テスト注文です。請求・発送はありません。"
-                      : "プレビュー中です。注文には管理サーバーの接続が必要です。"}
-                  </p>
-                  {panel === "注文内容の確認" && (
-                    <div className="orderConditions">
-                      <strong>お支払い額　0円</strong>
-                      <div>{conditions.fees} {conditions.delivery}</div>
-                      <div>{conditions.cancellation}</div>
-                      <div>{conditions.returns}</div>
-                    </div>
-                  )}
-                  <nav className="orderPolicies" aria-label="ご注文前の確認">
-                    {Object.entries(policies).map(([key, page]) => (
-                      <a key={key} href={"/" + key + "/"} target="_blank" rel="noopener">
-                        {page.title} ↗
-                      </a>
-                    ))}
-                  </nav>
-                  {error && <p role="alert">{error}</p>}
-                  {panel === "カート" ? (
-                    <button
-                      className="dark"
-                      disabled={!live}
-                      onClick={() => open("注文内容の確認")}
-                    >
-                      注文内容を確認
-                      <ArrowRight />
-                    </button>
-                  ) : (
-                    <>
-                      {stripeTest && (
-                        <p>Stripe に商品明細を送信します。次の画面の金額はデモ用です。架空のメールアドレスとテスト用カードのみを入力してください。</p>
-                      )}
-                      <button
-                        className="dark"
-                        disabled={pending}
-                        onClick={() => send(stripeTest)}
-                      >
-                        {pending ? "送信中…" : embedded ? "テスト決済フォームを開く" : stripeTest ? "Stripe でテスト決済へ" : "テスト注文を確定"}
-                      </button>
-                      <button
-                        className="line"
-                        disabled={pending}
-                        onClick={() => open("カート")}
-                      >
-                        カートに戻る
-                      </button>
-                    </>
-                  )}
-                </>
-              ) : (
-                <p>カートは空です。</p>
-              ))}
-            {panel === "テスト決済" && payment && (
-              <EmbeddedCheckout session={payment} onComplete={checkPayment}
-                onBack={() => open("注文内容の確認")} />
-            )}
-            {panel === "決済結果の確認" && (
-              pending ? <p role="status">テスト決済を確認しています…</p> :
-              <><p role="alert">{error}</p>
-                <button className="dark" onClick={checkPayment}>再確認する</button>
-              </>
-            )}
-            {panel === "注文完了" && (
-              <p>
-                テスト注文 #{order} を受け付けました。請求・発送はありません。
-              </p>
             )}
           </motion.div>
         )}

@@ -1061,36 +1061,31 @@ footer a:not(.logo) {
   padding: 6px 0;
   color: #565650;
 }
-footer a:not(.logo):hover, .orderPolicies a {
+footer a:not(.logo):hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.orderConditions {
-  padding: 16px;
-  background: #f7f7f4;
-  border-radius: 14px;
-  font-size: 13px;
-  line-height: 1.8;
-}
-.orderConditions div { margin-top: 6px; }
-.orderPolicies {
+.catalogNotice {
+  background: #f4f3ee;
+  color: #41443c;
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin: 20px 0;
+  align-items: center;
+  justify-content: center;
+  padding: 10px var(--pad);
+  gap: 14px;
   font-size: 13px;
-}
-
-dialog.paymentPanel {
-  width: min(1100px, 100%);
-  background: white;
-  overscroll-behavior: contain;
-}
-.paymentPanel .inside { padding: clamp(12px, 3vw, 32px); }
-.paymentPanel .sandboxNote {
-  background: #f5f5f7;
-  border-radius: 12px;
-  font-size: 14px;
-  padding: 12px 16px;
   line-height: 1.65;
+}
+.catalogNotice strong { flex-shrink: 0; font-weight: 600; }
+.catalogNotice strong::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #de6724;
+  margin: 0 8px 2px 0;
+}
+@media(max-width:600px) {
+  .catalogNotice { font-size: 12px; gap: 10px; }
 }
